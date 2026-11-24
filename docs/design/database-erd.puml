@@ -1,0 +1,7 @@
+@startuml
+title PayLink Database ERD (TEMPLATE - not final)
+note as N1
+  TODO (team): define tables (brief requires >= 10), keys and relations.
+  Final schema is NOT decided yet. Database engine is NOT selected.
+end note
+@enduml

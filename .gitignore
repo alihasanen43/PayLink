@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+# Build output / coverage
+dist/
+build/
+coverage/
+# Environment & secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Local Docker data
+pgdata/
+mysql-data/
+# Generated diagram images (PlantUML sources are what we commit)
+docs/design/out/

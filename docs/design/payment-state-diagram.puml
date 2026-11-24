@@ -1,0 +1,7 @@
+@startuml
+title Payment State Diagram (TEMPLATE - not final)
+note as N1
+  TODO (team): model the payment life cycle exactly as in brief Sec. 2.5
+  (states, events, final states). No transitions other than those in the brief.
+end note
+@enduml

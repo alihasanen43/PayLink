@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  repo-structure:
+    name: Repository structure check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required Phase 1 files exist
+        run: |
+          missing=0
+          for f in README.md Dockerfile docker-compose.yml .gitignore \
+                   docs/README.md docs/implementation-plan.md docs/requirements.md \
+                   docs/prompt-log.md docs/design/README.md \
+                   docs/design/use-case-diagram.puml docs/design/domain-class-diagram.puml \
+                   docs/design/pay-bill-sequence.puml docs/design/refund-sequence.puml \
+                   docs/design/payment-state-diagram.puml docs/design/database-erd.puml; do
+            if [ ! -f "$f" ]; then echo "MISSING: $f"; missing=1; fi
+          done
+          exit $missing
+
+  # TODO (blocked: Node version, package manager, framework, lint tool, test runner):
+  # app:
+  #   - set up approved Node.js version
+  #   - install dependencies (chosen package manager)
+  #   - build (if applicable)
+  #   - lint
+  #   - run automated tests
+  # docker:
+  #   - build Docker image
+  # Add these only with real scripts from package.json. Do not add placeholder
+  # commands that pretend to pass.

@@ -1,0 +1,7 @@
+@startuml
+title PayLink Use Cases (TEMPLATE - not final)
+note as N1
+  TODO (team): define actors and use cases from the brief (Sec. 3.2).
+  Do not invent actors/use cases that are not agreed by the team.
+end note
+@enduml

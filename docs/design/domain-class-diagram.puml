@@ -1,0 +1,8 @@
+@startuml
+title PayLink Domain Classes (TEMPLATE - not final)
+note as N1
+  TODO (team): define domain classes, attributes and relationships.
+  Brief reminders: wallet has available AND held balance; balance computed from ledger entries;
+  money uses exact decimal types. Keep names consistent with the ER diagram.
+end note
+@enduml

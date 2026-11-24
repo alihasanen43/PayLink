@@ -1,0 +1,12 @@
+# PayLink - docker-compose.yml
+# STATUS: BLOCKED - waiting for database + framework decisions.
+# Nothing here is functional yet. `docker compose up` is NOT expected to work.
+#
+# Required by the Phase 1 brief (to implement after approval):
+#   - app service (empty application, built from ./Dockerfile)
+#   - database service (database NOT SELECTED yet)
+#   - environment variables via .env (provide .env.example, never commit secrets)
+#   - persistent named volume for database data
+#   - database healthcheck
+#   - app `depends_on` db with condition: service_healthy
+# (Mock billers are a Phase 2 item.)

@@ -1,0 +1,8 @@
+@startuml
+title Refund a Failed Payment - Sequence (TEMPLATE - not final)
+participant "TODO: participant" as P1
+note over P1
+  TODO (team): model refund of a failed payment (hold released).
+  Reminder (Sec. 2.5): an Unknown payment is never refunded automatically.
+end note
+@enduml
