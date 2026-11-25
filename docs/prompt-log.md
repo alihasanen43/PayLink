@@ -1,41 +1,2184 @@
-# Prompt Log
+# PayLink – AI Prompt Log
 
-Phase 1 needs **at least 5 entries**, including **2 where the first AI answer was wrong and the prompt was improved**.
-Be honest: rejected or fixed answers earn marks when you explain why.
+---
 
-## Rules
-- Add entries only for **real** interactions. Never invent dates, AI mistakes or results.
-- Use structured prompts: role, context, constraints, output format, example if useful.
-- Never paste passwords, real personal data or other teams' code into an AI tool.
-- Name the AI tool in the commit message when AI wrote more than half of a change.
+# Entry 1 – Requirement Analysis
 
-> Column note: the Student Brief's log table uses *Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict*.
-> The Phase 1 setup request also asked for *Task | Evaluation | Decision | Improved prompt | Final result*.
-> The template below keeps all of them. Delete extras only if the team agrees.
+## Prompt 1 – Requirement Analysis
 
-## Summary table (one row per entry)
+Act as a Senior Business Analyst and Requirements Engineer with experience in financial systems, digital wallets, and payment platforms.
 
-| # | Date | Author | Stage | Tool and model | Verdict (accepted / fixed / rejected) | Link |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+I have attached the official project brief PDF. You MUST carefully read it and use it as the primary and authoritative source for all project requirements.
 
-## Entry template (copy this block for each new entry)
+### 1. Project Context
 
-### Entry N
-| Field | Value |
+PayLink is a bill-payment and digital-wallet backend system in Egypt.
+
+Customers use PayLink to pay electricity, water, mobile top-up, and internet bills using their digital wallets. Agents can also make payments on behalf of customers. The system integrates with external billers and must handle payment failures, duplicate requests, wallet balances, money holds, refunds, and transaction history correctly.
+
+### 2. My Assigned Responsibilities
+
+Help me complete ONLY the following tasks:
+
+#### Task A – Problem Summary
+
+Write a clear and professional problem summary in my own words.
+
+It should explain:
+- What PayLink is.
+- What problem the system solves.
+- Who uses the system.
+- How customers pay bills through their wallets.
+- Why financial correctness, reliability, and extensibility are important.
+- The main challenges the system must handle.
+
+Keep it understandable and concise. Do not simply copy sentences from the project brief.
+
+#### Task B – Stakeholder Identification
+
+Identify the relevant stakeholders based on the attached PDF.
+
+For each stakeholder, provide:
+- Stakeholder name.
+- Their role in the system.
+- Their main goals and needs.
+- Their interactions with PayLink.
+- Their main concerns or expectations.
+
+Distinguish between stakeholders explicitly mentioned in the brief and stakeholders inferred from the project context. Do not invent stakeholders without a reasonable justification.
+
+Present the result in a well-organized table.
+
+#### Task C – User Stories (FR-1 to FR-13)
+
+I am responsible for the first 13 functional requirements only.
+
+Convert requirements FR-1 through FR-13 from the official brief into properly written user stories.
+
+For every requirement, provide:
+
+1. Requirement ID.
+2. Original requirement meaning.
+3. Original priority (Must, Should, or Could) exactly as stated in the PDF.
+4. User Story using this format:
+
+"As a [type of user], I want [goal], so that [benefit]."
+
+5. Acceptance Criteria written using the Given / When / Then format.
+
+Example:
+
+Given [initial condition]  
+When [action occurs]  
+Then [expected result]
+
+Acceptance criteria must be:
+- Specific and testable.
+- Clear enough for a developer to implement.
+- Clear enough for a tester to verify.
+- Consistent with the project brief.
+- Detailed enough to cover relevant success and failure scenarios.
+
+Pay special attention to these requirements:
+- FR-1: Customer registration and basic verification.
+- FR-2: Customer verification upgrade and higher limits.
+- FR-3: Available balance, held balance, and transaction history.
+- FR-4: Wallet top-up through simulated card or agent cash.
+- FR-5: Ledger entries for every balance change.
+- FR-6: Admin management of billers and services.
+- FR-7: Biller list and required customer input fields.
+- FR-8: Bill inquiry showing amount, fee, and total.
+- FR-9: Paying a bill using the wallet.
+- FR-10: Idempotency and repeated payment requests.
+- FR-11: Payment state lifecycle and valid transitions.
+- FR-12: Holding funds before calling the biller and releasing funds after failure.
+- FR-13: Timeout handling, Unknown payment state, and retry rules.
+
+Use the exact business rules and payment lifecycle defined in the PDF. Do not invent additional rules.
+
+Do not write FR-14 through FR-28 because those are assigned to another team member. However, ensure that your stories use consistent terminology and do not conflict with the remaining requirements.
+
+#### Task D – Priorities
+
+Create a summary table for the user stories you prepared.
+
+Use only these priority levels:
+- Must
+- Should
+- Could
+
+Preserve the priorities assigned to the original functional requirements. Do not change priorities just because you personally think another priority is better.
+
+#### Task E – Questions, Ambiguities, and Decisions
+
+Identify unclear points, missing details, or ambiguities related to the requirements you handled.
+
+For each one, provide:
+- The requirement or topic involved.
+- What exactly is unclear.
+- A question that the team should discuss.
+- A possible decision or recommendation.
+- Whether the decision is explicitly stated in the brief or still needs team approval.
+
+IMPORTANT:  
+Never silently assume that an unclear point has been officially decided. Clearly distinguish facts from recommendations.
+
+### 3. Strict Rules
+
+1. The attached project PDF is the primary source of truth.
+2. Never invent requirements, business rules, limits, fees, or payment behaviors.
+3. Preserve all original requirement IDs and priorities.
+4. Do not remove or weaken any Must requirement.
+5. Do not contradict the payment lifecycle in section 2.5.
+6. Use the business rules in section 2.6 when relevant.
+7. Do not write diagrams, database designs, API endpoints, code, Docker files, or CI/CD configuration. These are outside my assigned responsibilities.
+8. Do not write the non-functional requirements section because another team member is handling it.
+9. If information is missing, explicitly identify it instead of guessing.
+10. Use professional, clear English suitable for a university software engineering requirements document.
+
+### 4. Expected Output Format
+
+Prepare the output in this exact order:
+
+1. Problem Summary
+2. Stakeholders
+3. Functional Requirements and User Stories (FR-1 to FR-13)
+4. Priority Summary
+5. Open Questions, Ambiguities, and Proposed Decisions
+6. Handover Notes for the Other Team Members
+
+Format the document using clear Markdown headings and tables where appropriate.
+
+The final result should be ready to review and then integrate into:
+
+`/docs/requirements.md`
+
+Do not claim that the work is approved or finalized. It must be reviewed by the team first.
+
+### 5. Final Quality Check
+
+Before presenting your result, verify:
+- All 13 assigned requirements are covered.
+- All original priorities are preserved.
+- Every user story has Given / When / Then acceptance criteria.
+- Acceptance criteria are testable.
+- No official requirement has been invented or omitted.
+- No conflicts exist with the official payment lifecycle or business rules.
+- Unresolved questions are clearly documented.
+
+At the end, provide a checklist showing whether each condition passed or needs review.
+
+**AI Answer:**
+
+---
+
+# Entry 2 – Pay a Bill Sequence Diagram
+
+## Prompt 2 – Pay a Bill Sequence Diagram
+
+Act as a Senior Software Architect and UML Designer with experience in financial systems, digital wallets, payment processing, and software engineering documentation.
+
+I have attached the official PayLink project brief PDF and the requirements document prepared by my team. You MUST carefully read both documents and use the official project brief as the primary and authoritative source for the system's business rules and requirements.
+
+### 1. Project Context
+
+PayLink is a bill-payment and digital-wallet backend system in Egypt.
+
+Customers use PayLink to pay electricity, water, mobile top-up, and internet bills using their digital wallets. The system communicates with external billers to retrieve bill information and process payments.
+
+The payment process involves bill inquiry, fee calculation, fraud checks, holding wallet funds, sending a payment request to the biller, receiving confirmation, updating the payment state, and notifying the customer.
+
+Financial correctness is essential. The system must prevent duplicate payments, negative wallet balances, and incorrect deductions.
+
+### 2. My Assigned Task – Pay a Bill Sequence Diagram
+
+Create ONE detailed UML sequence diagram illustrating the complete process of a customer paying a bill through PayLink.
+
+The diagram must represent the interactions between the following participants:
+
+- Customer
+- PayLink
+- Wallet
+- Fraud Checks
+- Fee Calculator
+- Payment Processor
+- External Biller
+- Ledger
+- Notification Service
+
+You may represent PayLink as the main system or API and use separate participants for its internal components.
+
+### 3. Required Sequence of Events
+
+The diagram should illustrate the following workflow in the correct order.
+
+#### A. Bill Inquiry and Fee Calculation
+
+The customer selects a biller and enters the required information, such as a meter number or phone number.
+
+PayLink receives the bill inquiry request.
+
+PayLink sends an inquiry to the External Biller.
+
+The External Biller returns the outstanding bill amount.
+
+PayLink sends the bill information to the Fee Calculator.
+
+The Fee Calculator calculates the applicable service fee according to Section 2.6 of the official project brief.
+
+PayLink presents the bill amount, service fee, and total payment amount to the customer.
+
+The customer reviews the information and confirms the payment.
+
+#### B. Payment Validation and Fraud Checks
+
+The customer submits the payment confirmation to PayLink with an idempotency key.
+
+PayLink checks whether the request has already been processed.
+
+If the same idempotency key has already been used, PayLink returns the original payment result without creating another payment.
+
+Otherwise, PayLink forwards the payment for validation.
+
+Fraud Checks evaluate the customer's account status, daily payment limit, and payment velocity.
+
+If fraud checks fail, the payment transitions from Initiated to Rejected.
+
+If fraud checks pass, PayLink requests the Wallet to reserve the total payment amount.
+
+The Wallet checks whether sufficient available funds exist.
+
+If sufficient funds exist, the amount is moved from the available balance to the held balance.
+
+The corresponding ledger entry is recorded.
+
+The payment transitions from Initiated to FundsHeld.
+
+If funds are insufficient, the payment transitions from Initiated to Rejected, and no funds are held.
+
+#### C. Sending the Payment to the Biller
+
+PayLink instructs the Payment Processor to send the payment request.
+
+The Payment Processor sends the payment to the External Biller using a unique payment reference.
+
+Once the request is sent, the payment transitions from FundsHeld to SentToBiller.
+
+#### D. Handling the Biller Response
+
+Use an appropriate UML alternative fragment (alt) to represent the three possible outcomes:
+
+**Scenario 1 – Successful Payment**
+
+The External Biller confirms that the payment was successful.
+
+The Payment Processor updates the payment state to Completed.
+
+The Wallet finalizes the held amount as a completed payment.
+
+The corresponding ledger entries are recorded.
+
+PayLink records its service fee income.
+
+If an agent was involved, the applicable commission is recorded and credited according to the project brief.
+
+The Notification Service sends an SMS and push notification to the customer.
+
+**Scenario 2 – Failed Payment**
+
+The External Biller refuses the payment.
+
+The Payment Processor updates the payment state from SentToBiller to Failed.
+
+The Notification Service sends a failure notification to the customer.
+
+Show that the failed-payment fund-release process is handled separately in the second sequence diagram. Do not duplicate that entire workflow here.
+
+**Scenario 3 – Payment Timeout**
+
+The External Biller does not respond within the required 10-second timeout.
+
+The payment transitions from SentToBiller to Unknown.
+
+The held funds remain reserved.
+
+PayLink informs the customer that the payment is still being processed.
+
+Show the scheduled status re-query attempts after 1, 5, and 15 minutes, followed by reconciliation if the payment remains unresolved.
+
+Do not automatically release the held funds while the payment is Unknown.
+
+### 4. Diagram Requirements
+
+The sequence diagram MUST:
+
+Follow the actual order of interactions in the payment process.
+
+Clearly identify which participant sends and receives each message.
+
+Use meaningful message names.
+
+Show the responsibilities of the internal PayLink components.
+
+Use alt fragments for alternative outcomes.
+
+Use opt or loop fragments where appropriate.
+
+Show the relevant payment state transitions.
+
+Include the wallet and ledger interactions.
+
+Clearly distinguish between available and held funds.
+
+Represent the idempotency check.
+
+Show customer notifications where required.
+
+Do not turn the diagram into a flowchart or activity diagram. It MUST be a UML sequence diagram.
+
+### 5. Strict Rules
+
+The official project brief PDF is the primary source of truth.
+
+Follow Section 2.2 for the payment process.
+
+Follow Section 2.5 for the permitted payment state transitions.
+
+Follow Section 2.6 for fees, limits, timeouts, and retry rules.
+
+Follow Section 2.7 for duplicate-request and financial-correctness scenarios.
+
+Do not invent additional payment states or invalid transitions.
+
+Do not automatically refund a payment in the Unknown state.
+
+Do not allow duplicate requests to cause duplicate charges.
+
+Do not overwrite wallet balances without recording the corresponding ledger entries.
+
+Do not introduce unnecessary participants or interactions that are unsupported by the requirements.
+
+Clearly identify any assumptions or unresolved implementation details instead of presenting them as official requirements.
+
+### 6. Expected Output Format
+
+Provide the result in the following order:
+
+A short explanation of the sequence diagram.
+
+The complete Mermaid source code using sequenceDiagram.
+
+A brief explanation of the important interactions and alternative scenarios.
+
+A list of any assumptions or ambiguities that require team review.
+
+The Mermaid source must be ready to save as:
+
+`/docs/design/pay-a-bill-sequence.mmd`
+
+Do not provide a screenshot as a replacement for the source code. The diagram must be editable and renderable directly from its Mermaid source.
+
+### 7. Final Quality Check
+
+Before presenting the diagram, verify:
+
+All required participants are included.
+
+Bill inquiry and fee calculation are represented.
+
+Fraud checks occur before funds are held.
+
+The wallet reserves funds before the biller is contacted.
+
+The ledger records the hold.
+
+The payment follows the official state lifecycle.
+
+The success, refusal, and timeout scenarios are represented.
+
+Idempotency is handled correctly.
+
+Unknown payments keep their funds held.
+
+Notifications are represented appropriately.
+
+The Mermaid syntax is valid and can be rendered.
+
+Generate the diagram, review your own Mermaid code, correct any syntax or logical mistakes, and provide the final corrected source code.
+
+Do not claim that the diagram has been officially approved by the team.
+
+**AI Answer:**
+
+The official brief confirms the exact payment lifecycle:
+
+`Initiated → FundsHeld → SentToBiller → Completed / Failed / Unknown`
+
+It also permits `Initiated → Rejected`, `Unknown → Completed`, `Unknown → Failed`, and `Failed → Refunded`. `Completed`, `Rejected`, and `Refunded` are final states. In particular, an `Unknown` payment must retain its hold until the biller’s result is known. I’ll preserve these transitions rather than introduce any additional states.&#x20;
+
+The fee rules are also explicit: electricity and water cost 2.50 EGP; mobile top-up costs 1.5% with a 1 EGP minimum; internet costs 2 EGP up to 200 EGP and 4 EGP above 200 EGP; an eligible promotion makes the fee zero.&#x20;
+
+### 1. Sequence diagram overview
+
+The diagram uses all nine requested participants, with **PayLink as the API/system boundary** and **Payment Processor as the internal payment orchestration component**.
+
+It covers five major stages:
+
+1. Bill inquiry and service-fee calculation.
+2. Idempotency, fraud validation, and wallet reservation.
+3. Payment submission to the external biller.
+4. Successful, refused, and timed-out biller responses.
+5. Resolution of Unknown payments through callbacks, status re-queries, and reconciliation.
+
+An important financial distinction is maintained throughout:
+
+- **Bill amount:** The amount sent to the external biller.
+- **Service fee:** PayLink's income from the transaction.
+- **Total payment amount:** Bill amount + service fee, which is reserved from the customer's wallet.
+
+### 2. Complete Mermaid source code
+
+The file is ready to place inside your repository at:
+
+`/docs/design/pay-a-bill-sequence.mmd`
+
+**Complete source:**
+
+Invalid or unsupported diagram
+
+### 3. Important interactions and alternative scenarios
+
+#### A. Idempotency
+
+The idempotency check happens before payment creation.
+
+Existing key
+
+&#x20;PayLink returns the original result.
+
+New key
+
+&#x20;PayLink creates a new payment and continues processing.
+
+The check is atomic so simultaneous submissions using the same key cannot create multiple charges.
+
+#### B. Wallet and ledger
+
+The wallet reservation occurs before contacting the biller.
+
+For example, suppose:
+
+| Description | Amount |
+|---|---:|
+| Electricity bill | 350.00 EGP |
+| Service fee | 2.50 EGP |
+| Total held | 352.50 EGP |
+
+The reservation produces:
+
+- Available balance: decreases by 352.50 EGP.
+- Held balance: increases by 352.50 EGP.
+- Ledger: records the reservation.
+
+Only after the biller confirms success does the system finalize the held amount and record its corresponding settlement entries.
+
+#### C. Three biller outcomes
+
+| Biller outcome | Payment transition | Financial handling |
+|---|---|---|
+| Success | SentToBiller → Completed | Finalize held amount and record income |
+| Refusal | SentToBiller → Failed | Release handled in separate sequence |
+| Timeout | SentToBiller → Unknown | Keep funds held and re-query |
+
+The Unknown branch additionally supports a late asynchronous callback, which is relevant to TopUpNet.
+
+#### D. Timeout and reconciliation
+
+The Payment Processor checks the original payment reference up to three times, following the prescribed schedule.
+
+If all attempts fail to establish a definitive result, PayLink checks the nightly settlement information.
+
+- Confirmed payment: `Unknown → Completed`.
+- Confirmed non-payment: `Unknown → Failed`.
+- Inconclusive reconciliation: remains `Unknown`, with funds held.
+
+The diagram deliberately does not perform the refund/release operation.
+
+### 4. Assumptions and ambiguities requiring team review
+
+I identified several points that should be discussed before implementation.
+
+| Topic | Assumption or unresolved detail |
 |---|---|
-| Date | YYYY-MM-DD (actual interaction date) |
-| Author | |
-| Stage | Requirements / Design / DevOps / Code / Tests / ... |
-| Tool and model | |
+| Authentication | Customer is already authenticated before starting the inquiry. |
+| Single-payment limits | Confirm whether 5–10,000 EGP applies to the bill amount or the total including fees. |
+| Daily limits | Confirm which payment states count toward the daily limit. |
+| Idempotency | Key uniqueness scope, retention period, and reuse with different request data need definition. |
+| Timeout retries | Confirm whether 1, 5, and 15 minutes are measured from the initial timeout or from successive attempts. |
+| Status re-query | The diagram assumes a status inquiry using the original payment reference, not resubmission of the charge. Confirm this against each biller's contract. |
+| Ledger | The exact debit, credit, hold, settlement, and fee-income journal entries need agreement. |
+| NetCo | The optional internet biller uses daily batch CSV processing and does not support live inquiry. That integration needs its own batch workflow. |
+| Notifications | SMS/email failures have three retries. The brief does not explicitly define an equivalent push-notification retry policy. |
+| Reconciliation | The procedure for escalating payments that remain Unknown even after reconciliation needs definition. |
+
+These are consistent with the unresolved questions already documented in your team's requirements document.&#x20;
+
+### Final quality check
+
+**Diagram review**
+
+Passed structural checks
+
+All nine required participants included
+
+Bill inquiry and fee calculation
+
+Idempotency and duplicate prevention
+
+Fraud and payment-limit validation
+
+Funds reserved before biller request
+
+Ledger entries for wallet movements
+
+Completed, Failed, and Unknown alternatives
+
+Unknown callback and retry handling
+
+Reconciliation after three re-queries
+
+No automatic release of Unknown funds
+
+Agent commission and PayLink fee income
+
+Failed-payment release kept in separate diagram
+
+Explicit state transitions match the official lifecycle
+
+I also checked that all `alt`, `opt`, `loop`, and `rect` fragments are balanced and that every explicit payment-state transition belongs to the permitted lifecycle. The constructs follow the documented Mermaid sequence-diagram syntax.&#x20;
+
+**One verification limitation:** I performed structural and logical validation, but did not execute a Mermaid rendering engine in this environment.
+
+**Recommendation:** Keep this as your first sequence diagram and create the failed-payment refund sequence separately, ensuring that its `Failed → Refunded` transition and wallet-release ledger entries connect consistently with this diagram.
+
+### Corrected Prompt
+
+Review the generated code, and identify any syntax error especially ones using ";" as mermaid reads whats after ";" as input
+
+### AI Answer
+
+I reviewed the actual `.mmd` file, including all 200 lines.
+
+**You are correct: there are semicolons inside Mermaid message and note text that should be removed.** They are not being used as intended punctuation and can cause Mermaid to interpret the remaining text as another statement.
+
+I found **11 semicolons across 7 lines**:
+
+| Line | Original text containing `;` | Correction |
+|---|---|---|
+| 13 | `authenticated; PayLink has...` | `authenticated. PayLink has...` |
+| 22 | `200 EGP; 4 EGP above...` | `200 EGP, 4 EGP above...` |
+| 24 | `decimal types; never use...` | `decimal types. Never use...` |
+| 61 | `available minus total; held plus total` | `available minus total, held plus total` |
+| 66 | Three semicolons | Replace with full stops or commas |
+| 104 | `processing; funds remain...` | `processing, funds remain...` |
+| 135 | `payment reference; do not submit...` | `payment reference, do not submit...` |
+| 161 | `Remain Unknown; retain...` | `Remain Unknown, retain...` |
+| 191 | `held; do not refund...` | `held, do not refund...` |
+
+There is also one important distinction: `<br/>` in the fee-calculation note is an HTML line break, not a semicolon, so it does not need to be removed.
+
+The official Mermaid documentation confirms this: semicolons can act as statement separators. To display an actual semicolon inside message text, Mermaid requires the entity code `#59;`.&#x20;
+
+&#x20;All 10 semicolons have been removed.
+
+### Additional syntax checks
+
+| Check | Result |
+|---|---|
+| `alt` fragments | 7 opened, correctly closed |
+| `opt` fragments | 6 opened, correctly closed |
+| `loop` fragments | 1 opened, correctly closed |
+| `rect` fragments | 2 opened, correctly closed |
+| HTML `<br/>` line breaks | Valid Mermaid syntax |
+| Remaining semicolons | 0 |
+| Unclosed fragments | 0 |
+
+**My recommendation:** Use the corrected file instead of the original. I found no other obvious structural syntax errors in the source. I haven't run it through an actual Mermaid rendering engine, so a final rendering check is still advisable.
+
+---
+
+# Entry 3 – Refund a Failed Payment Sequence Diagram
+
+## Prompt 3 – Refund a Failed Payment Sequence Diagram
+
+Act as a Senior Software Architect and UML Designer with experience in financial systems, digital wallets, transaction management, refunds, and payment processing.
+
+I have attached the official PayLink project brief PDF and the requirements document prepared by my team. You MUST carefully read both documents and use the official project brief as the primary and authoritative source for all payment and refund rules.
+
+### 1. Project Context
+
+PayLink is a bill-payment and digital-wallet backend system in Egypt.
+
+Customers use PayLink to pay electricity, water, mobile top-up, and internet bills using their digital wallets.
+
+Before sending a payment request to an external biller, PayLink reserves the required amount from the customer's available wallet balance and moves it into the held balance.
+
+If the biller refuses the payment, the payment becomes Failed. PayLink must then release the held funds back into the customer's available wallet balance.
+
+The release must be recorded in the ledger, and the payment must follow the official payment lifecycle.
+
+Financial accuracy is essential. The system must not return money twice, incorrectly release funds, or refund a payment whose result is still Unknown.
+
+### 2. My Assigned Task – Refund a Failed Payment Sequence Diagram
+
+Create ONE detailed UML sequence diagram illustrating how PayLink handles a failed bill payment and releases the previously held funds back to the customer's wallet.
+
+The diagram must represent the interactions between the following participants:
+
+1. Customer
+2. External Biller
+3. PayLink
+4. Payment Processor
+5. Wallet
+6. Ledger
+7. Notification Service
+
+You may represent PayLink as the main system and use separate participants for its internal components.
+
+### 3. Required Sequence of Events
+
+The diagram should illustrate the following workflow in the correct order.
+
+#### A. Receiving the Biller's Refusal
+
+1. A payment request has previously been sent to the External Biller.
+2. The payment is currently in the SentToBiller state.
+3. The External Biller processes the request and refuses the payment.
+4. The External Biller sends its failure response and reason to PayLink.
+5. PayLink forwards the response to the Payment Processor.
+6. The Payment Processor identifies the payment using its unique payment reference.
+7. The Payment Processor updates the payment state from SentToBiller to Failed.
+
+#### B. Initiating the Fund Release
+
+8. PayLink identifies that the payment has Failed and that its funds are still held in the customer's wallet.
+9. PayLink instructs the Wallet to release the held amount.
+10. The Wallet identifies the hold associated with the failed payment.
+11. The Wallet releases the held amount and returns it to the customer's available balance.
+12. The corresponding ledger entry or entries are recorded to reflect the release of the held funds.
+13. The Wallet confirms that the funds have been successfully released.
+
+#### C. Updating the Payment State
+
+14. After the held funds have been successfully released, the Payment Processor updates the payment state from Failed to Refunded.
+15. PayLink records the final payment result.
+16. Ensure that the sequence reflects the exact transition defined in Section 2.5 of the official project brief.
+
+#### D. Notifying the Customer
+
+17. PayLink sends the failure and refund outcome to the Notification Service.
+18. The Notification Service sends an SMS and push notification to the customer.
+19. The customer receives a notification explaining that the bill payment failed and the held funds have been returned to their wallet.
+
+### 4. Important Alternative Scenarios
+
+Use appropriate UML alternative fragments (`alt`) to represent important conditions.
+
+**Scenario 1 – Confirmed Biller Refusal**
+
+- The biller explicitly refuses the payment.
+- The payment transitions to Failed.
+- PayLink releases the held funds.
+- The ledger records the release.
+- The payment transitions to Refunded after the release is confirmed.
+- The customer is notified.
+
+**Scenario 2 – Payment Result Is Unknown**
+
+- The biller does not provide a response within the timeout.
+- The payment transitions to Unknown instead of Failed.
+- PayLink must keep the funds held.
+- No automatic refund or fund release is allowed.
+- The payment must wait for its actual outcome to be determined through the specified re-query or reconciliation process.
+
+**Scenario 3 – Payment Is Already Refunded**
+
+- Do not create a second financial release or duplicate ledger movement.
+- Show this only as an implementation safeguard if needed, rather than claiming that a specific duplicate-refund workflow is explicitly defined in the project brief.
+
+### 5. Diagram Requirements
+
+The sequence diagram MUST:
+
+- Clearly show the External Biller's refusal.
+- Show the payment transition from SentToBiller to Failed.
+- Show the Wallet releasing the previously held amount.
+- Show the return of funds to the available wallet balance.
+- Show the corresponding ledger interaction.
+- Show the payment transition from Failed to Refunded only after the hold is released.
+- Show the customer notification.
+- Clearly identify which participant initiates each interaction.
+- Use meaningful message names.
+- Use `alt` fragments for the alternative scenarios.
+- Follow the correct order of events.
+- Distinguish between a failed payment and an unknown payment result.
+
+Do not turn the diagram into a flowchart or activity diagram. It MUST be a UML sequence diagram.
+
+### 6. Strict Rules
+
+1. The official project brief PDF is the primary source of truth.
+2. Follow Section 2.2 for the overall payment process.
+3. Follow Section 2.5 for the official payment state transitions.
+4. Follow Section 2.6 for the timeout and retry rules.
+5. Follow Section 2.7 for financial correctness and duplicate-request handling.
+6. The only valid refund transition in this workflow is Failed → Refunded.
+7. Do not introduce a direct SentToBiller → Refunded transition.
+8. Do not refund a payment while it is in the Unknown state.
+9. The funds must be released from the held balance back into the available balance.
+10. The corresponding ledger entries must be recorded.
+11. The payment must not reach Refunded before the held funds have been successfully released.
+12. Do not confuse this workflow with the separate feature in FR-27, which concerns a customer requesting a refund for an already Completed payment and requires support approval.
+13. Do not invent additional approval requirements for the failed-payment fund-release process.
+14. If an implementation detail is missing from the official brief, identify it rather than presenting an assumption as a confirmed requirement.
+
+### 7. Expected Output Format
+
+Provide the result in the following order:
+
+1. A short explanation of the refund sequence.
+2. The complete Mermaid source code using `sequenceDiagram`.
+3. A brief explanation of the participants and their responsibilities.
+4. A brief explanation of the alternative scenarios.
+5. A list of assumptions or ambiguities that require team review.
+
+The Mermaid source must be ready to save as:
+
+`/docs/design/refund-failed-payment-sequence.mmd`
+
+Do not provide a screenshot as a replacement for the source code. The diagram must be editable and renderable directly from its Mermaid source.
+
+### 8. Final Quality Check
+
+Before presenting the diagram, verify:
+
+- All required participants are included.
+- The biller refusal is represented.
+- SentToBiller transitions to Failed.
+- The wallet releases the correct held amount.
+- Available and held balances are represented correctly.
+- Ledger entries are recorded.
+- Failed transitions to Refunded only after successful release.
+- Unknown payments are never automatically refunded.
+- Duplicate financial releases are prevented.
+- SMS and push notifications are represented.
+- FR-27's completed-payment refund process is not mixed into this diagram.
+- The Mermaid syntax is valid and can be rendered.
+
+Generate the diagram, review your own Mermaid code, correct any syntax or logical mistakes, and provide the final corrected source code.
+
+Do not claim that the diagram has been officially approved by the team.
+
+**AI Answer:**
+
+Refund a Failed Payment – Sequence Diagram
+
+The diagram follows the official PayLink payment lifecycle, including the distinction between Failed and Unknown.
+
+The central workflow is:
+1. The External Biller refuses the payment.
+2. PayLink changes the state from SentToBiller to Failed.
+3. PayLink instructs the Wallet to release the held funds.
+4. The Ledger records the release.
+5. Once the release is confirmed, the payment changes from Failed to Refunded.
+6. The customer receives an SMS and push notification.
+
+The diagram also accounts for timeouts, late biller responses, reconciliation, and duplicate responses. These follow the payment transitions in Section 2.5. 
+
+Pasted text(2).txt
+
+### 1. Complete Mermaid source code
+
+Source file created  
+refund-failed-payment-sequence.mmd
+
+### 2. Participants and responsibilities
+
+| Participant | Responsibility |
+|---|---|
+| Customer | Receives failure and refund notifications. |
+| External Biller | Sends payment refusal, confirmation, or later status information. |
+| PayLink | Coordinates the refund workflow and communicates between components. |
+| Payment Processor | Identifies payments and manages valid payment state transitions. |
+| Wallet | Releases held funds and reflects the updated available and held balances. |
+| Ledger | Records the financial movement associated with releasing held funds. |
+| Notification Service | Sends SMS and push notifications to the customer. |
+
+### 3. Alternative scenarios
+
+The diagram represents four important outcomes:
+
+A. Confirmed refusal: SentToBiller → Failed → Refunded. Funds are released and recorded in the ledger.
+
+B. Timeout: SentToBiller → Unknown. Funds remain held. A later refusal can transition the payment to Failed, while a later confirmation can transition it to Completed.
+
+C. Unresolved reconciliation: The payment remains Unknown, and funds are not released.
+
+D. Duplicate refusal: A repeated refusal after the payment is Refunded is ignored as a defensive implementation safeguard, avoiding another financial release.
+
+### 4. Assumptions and ambiguities requiring team review
+
+| Topic | Observation |
+|---|---|
+| Ledger structure | The brief requires ledger entries for every balance change, but does not define the exact entry structure. |
+| Wallet release failure | The required recovery behavior if the ledger or wallet release fails is not defined. |
+| Retry timing | The brief specifies retries after 1, 5, and 15 minutes, but does not clarify the precise timing reference. |
+| Re-query mechanism | It does not fully clarify whether re-query means checking payment status or resending a payment request. |
+| Duplicate release protection | The diagram includes a defensive safeguard against a second release. The specific implementation mechanism is not prescribed by the brief. |
+
+### 5. Final quality check
+
+| Requirement | Result |
+|---|---|
+| All seven participants included | Passed |
+| Biller refusal represented | Passed |
+| Correct payment state transitions | Passed |
+| Wallet hold release represented | Passed |
+| Ledger interaction included | Passed |
+| Unknown payments never automatically refunded | Passed |
+| Duplicate release safeguard included | Passed |
+| SMS and push notifications included | Passed |
+| Mermaid source provided | Passed |
+
+One important distinction: This diagram covers the automatic release of held funds following a failed payment. It does not cover FR-27, which is a separate customer-requested refund of an already Completed payment requiring support approval. 
+
+The source file is ready to place in your repository at:
+
+`/docs/design/refund-failed-payment-sequence.mmd`
+
+\*Corrected Prompt:\*
+
+Review the generated code, and identify any syntax error especially ones using ";" as mermaid reads whats after ";" as input
+
+\*AI Answer\*
+
+I reviewed the uploaded .mmd file. I found 5 syntax hazards, all involving semicolons (;) inside Mermaid message or note text.
+
+Mermaid sequence diagrams use semicolons as statement separators. Therefore, text after a semicolon can be interpreted as a new Mermaid statement, potentially causing a parsing error. 
+
+#### 1. Identified errors
+
+These are the five problematic lines in your original file:
+
+| Original line | Problematic text |
+|---|---|
+| 67 | entries; the release moves value... |
+| 73 | payment failed; held funds returned... |
+| 74 | payment failed; held funds returned... |
+| 84 | refund; the biller confirmed receipt. |
+| 91 | response; no state change |
+
+Recommended corrections:
+
+Replace the semicolons with periods or commas.
+
+#### 2. Other syntax checks
+
+I also checked the diagram structure:
+
+| Check | Result |
+|---|---|
+| sequenceDiagram declaration | Correct |
+| Participant declarations | Correct |
+| Message arrows (->>, -->>) | Correct |
+| alt / else / end blocks | Correct |
+| opt / end blocks | Correct |
+| loop / end blocks | Correct |
+| Note declarations | Correct |
+| Semicolons inside text | 5 found |
+
+I found no other obvious Mermaid syntax errors during the structural review. I have not executed the corrected file in a Mermaid renderer.
+
+#### 3. Corrected source file
+
+refund-failed-payment-sequence-corrected.mmd
+
+All five semicolons removed. Original diagram structure preserved.
+
+Corrected
+
+My recommendation: Use the corrected file in /docs/design/ instead of the original.
+
+One useful rule for your remaining diagrams: Avoid semicolons (;) entirely inside Mermaid sequence-diagram messages and notes. Use commas or periods instead.
+
+---
+
+# Entry 4 – PayLink Payment State Diagram and Lifecycle
+
+## Prompt 4 – PayLink Payment State Diagram and Lifecycle
+
+Act as a Senior Software Architect and UML Designer with experience in financial systems, payment processing, digital wallets, transaction management, and state-machine design.
+
+I have attached the official PayLink project brief PDF and the requirements document prepared by my team. You MUST carefully read both documents and use the official project brief as the primary and authoritative source for all payment lifecycle rules and state transitions.
+
+### 1. Project Context
+
+PayLink is a bill-payment and digital-wallet backend system in Egypt.
+
+Customers use PayLink to pay electricity, water, mobile top-up, and internet bills using their digital wallets. The system communicates with external billers to process payments.
+
+Every payment follows a predefined lifecycle. It begins when a payment is initiated and progresses through different states depending on fraud checks, wallet availability, biller responses, and payment confirmation.
+
+The system must handle successful payments, rejected payments, failed payments, timeouts, and uncertain payment results without causing incorrect financial transactions.
+
+The payment lifecycle is explicitly defined in Section 2.5 of the official project brief.
+
+### 2. My Assigned Task – Payment State Diagram
+
+Create ONE detailed UML state machine diagram illustrating the complete payment lifecycle in PayLink.
+
+The diagram must represent all official payment states, the events that trigger transitions between them, and the conditions under which each transition is allowed.
+
+The diagram MUST use the exact state names and transitions specified in Section 2.5.
+
+### 3. Official Payment States
+
+The diagram must include exactly these eight payment states:
+
+1. Initiated
+2. FundsHeld
+3. SentToBiller
+4. Completed
+5. Failed
+6. Unknown
+7. Rejected
+8. Refunded
+
+Do not introduce additional payment states.
+
+### 4. Required State Transitions
+
+The diagram MUST include the following transitions exactly as defined in the official project brief.
+
+#### A. Initiated → FundsHeld
+
+**Event:** Fraud checks pass and the wallet has sufficient available funds.
+
+Explanation:
+- A payment request has been initiated.
+- Fraud checks are successfully completed.
+- The wallet contains sufficient available funds.
+- The required payment amount is reserved in the held balance.
+- The payment transitions to FundsHeld.
+
+#### B. Initiated → Rejected
+
+**Event:** Fraud checks fail or the wallet has insufficient funds.
+
+Explanation:
+- The payment request has been initiated.
+- Either fraud validation fails or insufficient funds are available.
+- The payment is rejected.
+- No funds should be held if the wallet has insufficient funds.
+
+#### C. FundsHeld → SentToBiller
+
+**Event:** The payment request is sent to the biller.
+
+Explanation:
+- The required amount has already been held in the wallet.
+- PayLink sends the payment request to the external biller.
+- The payment transitions to SentToBiller.
+
+#### D. SentToBiller → Completed
+
+**Event:** The biller confirms the payment.
+
+Explanation:
+- The external biller confirms successful payment processing.
+- PayLink finalizes the held funds.
+- The payment transitions to Completed.
+
+#### E. SentToBiller → Failed
+
+**Event:** The biller refuses the payment.
+
+Explanation:
+- The external biller explicitly refuses the payment.
+- The payment transitions to Failed.
+- The held funds must subsequently be released according to the payment lifecycle.
+
+#### F. SentToBiller → Unknown
+
+**Event:** The biller does not respond within the required timeout.
+
+Explanation:
+- PayLink does not receive a response within the 10-second timeout for live billers.
+- The system cannot determine whether the biller received the payment.
+- The payment transitions to Unknown.
+- The held funds must remain reserved.
+
+#### G. Unknown → Completed
+
+**Event:** The biller later confirms the payment.
+
+The confirmation may arrive through:
+- An asynchronous callback.
+- A payment status re-query.
+- A settlement file.
+
+When successful confirmation is received, the payment transitions to Completed.
+
+#### H. Unknown → Failed
+
+**Event:** The biller later refuses the payment or reconciliation confirms that the biller did not receive it.
+
+Explanation:
+- The system obtains definitive evidence that the payment was not successful.
+- The payment transitions to Failed.
+- The held funds can then be released according to the payment lifecycle.
+
+#### I. Failed → Refunded
+
+**Event:** The held funds are released back to the customer's wallet.
+
+Explanation:
+- The payment has already entered Failed.
+- PayLink releases the previously held amount.
+- The money returns to the customer's available wallet balance.
+- The corresponding ledger entries are recorded.
+- The payment transitions to Refunded.
+
+### 5. Final States and Important Rules
+
+The diagram must clearly identify the following final states:
+
+- Completed
+- Rejected
+- Refunded
+
+These states are final according to Section 2.5. They must not have outgoing business-state transitions.
+
+Pay special attention to the following rules:
+
+**Unknown State**
+
+- Unknown is not a final state.
+- A payment in Unknown must not be refunded automatically.
+- The held funds remain reserved while the actual payment outcome is uncertain.
+- The system attempts to re-query the payment result up to three times according to the retry schedule.
+- If the result remains uncertain after the retries, the payment waits for reconciliation.
+
+**Failed State**
+
+- Failed is not a final state in the official lifecycle.
+- The payment transitions from Failed to Refunded when the held funds are released.
+- Do not create a direct transition from SentToBiller to Refunded.
+
+**Final States**
+
+- Completed, Rejected, and Refunded are final.
+- No additional transitions should originate from these states.
+
+### 6. Important Distinction – FR-27
+
+The official project brief also includes FR-27:
+
+A customer can request a refund of a completed payment, and support approves it.
+
+However, Section 2.5 defines Completed as a final state and does not specify a Completed → Refunded transition.
+
+Therefore:
+
+- Follow Section 2.5 exactly when creating the payment lifecycle diagram.
+- Do not add a Completed → Refunded transition.
+- Do not silently modify the official lifecycle to accommodate FR-27.
+- Explicitly identify this as a potential inconsistency or unresolved design question requiring team review.
+- Mention that the customer-requested refund of a completed payment is a separate business workflow.
+
+### 7. Diagram Requirements
+
+The state diagram MUST:
+
+- Use Mermaid's `stateDiagram-v2` syntax.
+- Show the initial state using `[*]`.
+- Include all eight official payment states.
+- Include all nine official state transitions.
+- Label every transition with its triggering event or condition.
+- Clearly show Completed, Rejected, and Refunded as final states.
+- Show that Failed transitions to Refunded only after the held funds are released.
+- Show that Unknown can transition to either Completed or Failed.
+- Avoid transitions that are not explicitly defined in Section 2.5.
+- Use readable and meaningful state labels.
+- Include notes where useful to explain the Unknown state and final-state restrictions.
+
+Do not turn the diagram into a flowchart or sequence diagram. It MUST be a UML state machine diagram.
+
+### 8. Strict Rules
+
+1. The official PayLink project brief PDF is the primary source of truth.
+2. Follow Section 2.5 exactly.
+3. Do not introduce additional payment states.
+4. Do not introduce additional state transitions.
+5. Preserve the exact capitalization and spelling of all state names.
+6. Do not allow a payment to transition directly from SentToBiller to Refunded.
+7. Do not automatically refund a payment in Unknown.
+8. Do not treat Failed as a final state.
+9. Completed, Rejected, and Refunded must remain final states.
+10. Do not confuse a failed-payment fund release with FR-27's completed-payment refund workflow.
+11. Use the 10-second live-biller timeout and the 1, 5, and 15-minute retry schedule when describing relevant behavior.
+12. If an implementation detail is not specified, identify it as an ambiguity rather than inventing a rule.
+13. Keep the state diagram focused on payment states and transitions. Do not include unrelated wallet, ledger, or notification entities as separate states.
+
+### 9. Expected Output Format
+
+Provide the result in the following order:
+
+1. A short explanation of the payment lifecycle.
+2. A table showing all official payment states and their meanings.
+3. A table showing all official state transitions, including triggering events.
+4. The complete Mermaid source code using `stateDiagram-v2`.
+5. A brief explanation of the initial and final states.
+6. A list of important lifecycle rules and constraints.
+7. A list of ambiguities or potential inconsistencies requiring team review, particularly the relationship between Section 2.5 and FR-27.
+
+The Mermaid source must be ready to save as:
+
+`/docs/design/payment-state-lifecycle.mmd`
+
+Do not provide a screenshot as a replacement for the source code. The diagram must be editable and renderable directly from its Mermaid source.
+
+### 10. Final Quality Check
+
+Before presenting the result, verify:
+
+- All eight official states are included.
+- All nine official transitions are included.
+- Every transition has the correct triggering event.
+- The initial state is represented correctly.
+- Completed, Rejected, and Refunded are final states.
+- Failed can transition to Refunded.
+- Unknown can transition to Completed or Failed.
+- Unknown never transitions directly to Refunded.
+- No additional states or transitions have been invented.
+- The FR-27 distinction is clearly explained.
+- The Mermaid syntax is valid and renderable.
+- The diagram follows Section 2.5 without contradicting the official project brief.
+
+IMPORTANT MERMAID SYNTAX RULE:
+
+Avoid using semicolons (`;`) in Mermaid code, including state descriptions and notes. Use commas or periods instead, because semicolons can cause parsing problems in Mermaid diagrams.
+
+Generate the diagram, review your own Mermaid code, correct all syntax and logical mistakes, and provide the final corrected source code.
+
+Do not claim that the diagram has been officially approved by the team.
+
+**AI Answer:**
+
+PayLink – Payment State Diagram and Lifecycle
+
+The attached prompt requests a UML state machine diagram following Section 2.5 of the official PayLink brief.
+
+The diagram contains eight payment states and nine valid business-state transitions.
+
+### 1. Payment states
+
+| State | Meaning |
+|---|---|
+| Initiated | A new payment request has been created. |
+| FundsHeld | The required amount has been reserved in the wallet. |
+| SentToBiller | The payment request has been sent to the external biller. |
+| Completed | The biller has confirmed successful payment. |
+| Failed | The biller has refused the payment or its failure has been confirmed. |
+| Unknown | The payment result is uncertain because no definitive response was received. |
+| Rejected | The payment was rejected because fraud checks failed or funds were insufficient. |
+| Refunded | Previously held funds have been released back to the wallet. |
+
+### 2. Official state transitions
+
+| From | Trigger | To |
+|---|---|---|
+| Initiated | Fraud checks pass and sufficient funds exist | FundsHeld |
+| Initiated | Fraud checks fail or funds are insufficient | Rejected |
+| FundsHeld | Request sent to biller | SentToBiller |
+| SentToBiller | Biller confirms | Completed |
+| SentToBiller | Biller refuses | Failed |
+| SentToBiller | Timeout | Unknown |
+| Unknown | Biller later confirms | Completed |
+| Unknown | Biller refuses or reconciliation confirms no payment | Failed |
+| Failed | Held funds released | Refunded |
+
+These transitions follow the official payment lifecycle. 
+
+Download payment-state-lifecycle.mmd
+
+The connections to `[*]` at the beginning and end represent the initial and final pseudostates in UML. They are not additional business-state transitions.
+
+### Important rules
+
+- Unknown keeps the money held until the actual result is known.
+- The retry schedule is 1, 5, and 15 minutes, with up to three re-queries.
+- Failed is not final because it can transition to Refunded.
+- Completed, Rejected, and Refunded are final states. 
+
+### 5. Important ambiguity: FR-27
+
+There is one issue your team should discuss.
+
+FR-27 allows customers to request refunds for completed payments with support approval. However, Section 2.5 explicitly identifies Completed as a final state.
+
+Therefore, I have deliberately excluded Completed → Refunded from this diagram. The completed-payment refund should be treated as a separate workflow until the team resolves how it relates to the official lifecycle. 
+
+### 6. Quality check
+
+| Check | Result |
+|---|---|
+| Eight official states | Passed |
+| Nine official transitions | Passed |
+| Correct initial state | Passed |
+| Three final states | Passed |
+| Unknown cannot be automatically refunded | Passed |
+| Failed → Refunded | Passed |
+| No invented payment states | Passed |
+| No semicolons in Mermaid source | Passed |
+
+The source file is ready to place in:
+
+`/docs/design/payment-state-lifecycle.mmd`
+
+It is ready for your review and team discussion, not yet officially approved.
+
+---
+
+# Entry 5 – PayLink Database Entity Relationship Diagram (ERD)
+
+## Prompt 5 – PayLink Database Entity Relationship Diagram (ERD)
+
+Act as a Senior Software Architect, Database Designer, and UML Designer with experience in relational database design, financial systems, digital wallets, payment processing, transaction management, and database normalization.
+
+I have attached the official PayLink project brief PDF and the requirements document prepared by my team. You MUST carefully read both documents and use the official project brief as the primary and authoritative source for the system's requirements and business rules.
+
+The ER diagram must cover the ENTIRE PayLink project, not just the requirements assigned to one team member.
+
+### 1. Project Context
+
+PayLink is a bill-payment and digital-wallet backend system operating in Egypt.
+
+Customers use PayLink to pay electricity, water, mobile top-up, and internet bills using their digital wallets. Agents can also perform payments on behalf of customers through agent terminals.
+
+PayLink integrates with external billers, calculates service fees, manages agent commissions, checks payment limits, reserves wallet funds, processes payments, handles failures and refunds, sends notifications, and reconciles payments against biller settlement files.
+
+The system must maintain accurate financial records and prevent duplicate payments, incorrect wallet deductions, and negative balances.
+
+The database must support all major business operations and functional requirements of PayLink.
+
+### 2. My Assigned Task – Complete Database ER Diagram
+
+Create ONE comprehensive Entity Relationship Diagram (ERD) representing the relational database design for the entire PayLink system.
+
+The ER diagram must cover all relevant entities, tables, attributes, primary keys, foreign keys, and relationships needed to support the project.
+
+The official brief requires a relational database containing at least 10 tables.
+
+Your proposed design should include all essential data areas of PayLink while remaining understandable, logically organized, and reasonably normalized.
+
+### 3. Required Database Scope
+
+The database design must cover all relevant modules and functional requirements from FR-1 through FR-28.
+
+Use the following areas as guidance when identifying entities and relationships.
+
+#### A. Accounts and Users
+
+The database must support:
+
+- Customer registration.
+- Basic and Verified customer verification levels.
+- Customer account information.
+- Agent accounts.
+- Administrator accounts.
+- Support Employee accounts.
+- Account status and account blocking where required.
+- Customer and agent relationships with wallets.
+
+The design must represent different user roles without unnecessarily duplicating common account information.
+
+Consider whether a shared User or Account entity with role-specific relationships is appropriate.
+
+Do not invent registration attributes that are not specified in the requirements without identifying them as proposed fields.
+
+#### B. Wallet and Financial Transactions
+
+The database must support:
+
+- Customer wallets.
+- Agent wallets.
+- Available and held wallet balances.
+- Wallet top-ups through simulated card payments or agent cash.
+- Wallet transaction history.
+- Ledger entries for every money movement.
+- Payment holds.
+- Final payment charges.
+- Failed-payment fund releases.
+- Refund records where required.
+- Agent commission credits.
+
+Important rules:
+
+1. Every balance change must create a corresponding ledger entry.
+2. Wallet balances must be calculated from ledger entries rather than independently overwritten.
+3. Money must use exact decimal types and never floating-point types.
+4. Held funds must remain distinguishable from available funds.
+5. Ledger entries must be traceable to their corresponding financial transaction.
+6. The database must support prevention of duplicate financial movements.
+
+The exact accounting structure of ledger entries is not fully defined in the brief. Propose a reasonable relational design and clearly identify any assumptions that require team approval.
+
+#### C. Biller Catalog and Services
+
+The database must support:
+
+- Billers.
+- Services offered by each biller.
+- Biller activation and disabling.
+- Service activation and disabling.
+- Required customer input fields for each service.
+- Minimum and maximum payment amounts where applicable.
+- Biller integration configuration where persistence is necessary.
+
+The required biller integrations include:
+
+- ElectroCo – Electricity bills.
+- AquaCo – Water bills.
+- TopUpNet – Mobile top-up.
+- NetCo – Internet bills, optional according to the brief.
+
+The design must support billers that use different integration formats and protocols.
+
+Do not assume every biller uses the same input fields.
+
+Consider using a separate entity for service input field definitions so that PayLink can support different information requirements, such as meter numbers and phone numbers.
+
+#### D. Bill Inquiry and Payment Processing
+
+The database must support:
+
+- Bill inquiries.
+- Payment records.
+- Payment references.
+- Payment amounts.
+- Service fees.
+- Total payment amounts.
+- Payment timestamps.
+- Payment states.
+- Customer information associated with a payment.
+- Selected biller and service.
+- The required biller-specific customer information.
+- Payment history.
+- Payment state changes and relevant historical records.
+
+The payment state must use the official lifecycle defined in Section 2.5.
+
+The permitted states are:
+
+- Initiated
+- FundsHeld
+- SentToBiller
+- Completed
+- Failed
+- Unknown
+- Rejected
+- Refunded
+
+Do not invent additional payment states.
+
+Consider whether a separate PaymentStateHistory entity is appropriate for preserving payment history.
+
+#### E. Idempotency and Payment References
+
+The database must support:
+
+- Unique payment references.
+- Idempotency keys.
+- Prevention of duplicate payment requests.
+- Returning the original result when a request is repeated with the same idempotency key.
+- Preventing duplicate callbacks or repeated biller responses from causing duplicate financial movements.
+
+The exact idempotency key scope and retention period are not specified in the brief.
+
+Identify these as design decisions requiring team review.
+
+#### F. Fees, Promotions, and Commissions
+
+The database must support the fee and commission rules defined in Section 2.6.
+
+The system must account for:
+
+**Electricity and Water**
+- Fixed service fee of 2.50 EGP.
+
+**Mobile Top-Up**
+- Fee of 1.5% of the payment amount.
+- Minimum fee of 1 EGP.
+
+**Internet**
+- Fee of 2 EGP for amounts up to and including 200 EGP.
+- Fee of 4 EGP for amounts above 200 EGP.
+
+**Promotions**
+- Zero service fee for one configured biller during a specified promotion period.
+- Configurable promotion start and end dates.
+
+**Agent Commission**
+- Commission of 40% of the service fee.
+- Credited to the agent's wallet when the payment completes.
+
+Consider appropriate entities for fee configurations, fee rules, promotions, and agent commissions.
+
+Do not store every fee rule as a hardcoded database relationship if a simpler configuration structure is more appropriate.
+
+Clearly show the relationship between an agent, a payment, a commission, and the agent's wallet.
+
+#### G. Fraud Checks and Account Blocking
+
+The database must support the information required for:
+
+- Daily payment limits.
+- Basic and Verified account limits.
+- Single-payment minimum and maximum limits.
+- Payment velocity checks.
+- Blocked accounts.
+- Account blocking and unblocking by support employees.
+- Relevant account blocking records where necessary.
+
+Use the rules from Section 2.6.
+
+Consider whether limits and blocking information should be represented through configuration records, account status fields, or separate entities.
+
+Do not invent extra fraud rules.
+
+#### H. Notifications
+
+The database must support:
+
+- Customer notifications.
+- SMS notifications.
+- Email notifications where applicable.
+- Push notifications.
+- Notification status.
+- Notification retries.
+- Notification delivery results.
+- Failed notifications.
+- Notifications marked undelivered after three retries.
+
+Consider whether a separate NotificationAttempt entity is required to track retry history.
+
+A notification failure must not reverse or prevent a successfully completed payment.
+
+#### I. Audit Logging
+
+The database must support the audit requirement:
+
+Every money movement and administrative action must be recorded in an audit log.
+
+Consider the appropriate audit entity and its relationships to:
+
+- Users who initiate actions.
+- Financial transactions.
+- Wallet operations.
+- Administrative modifications.
+- Relevant timestamps.
+- Action descriptions and reasons.
+
+Do not invent unnecessary audit fields where the requirements do not specify them. Identify proposed fields clearly.
+
+#### J. Reconciliation and Settlement
+
+The database must support:
+
+- Biller settlement files.
+- Settlement file records or payment entries.
+- Payment comparison against PayLink records.
+- Reconciliation reports.
+- Reconciliation discrepancies.
+- Support investigation of differences.
+- Resolution of Unknown payment results where supported by the official lifecycle.
+
+Consider appropriate entities for settlement files, settlement records, reconciliation runs or reports, and discrepancies.
+
+The database must support the hard case where a settlement file lists a payment that PayLink previously marked as Failed. This discrepancy must be flagged for support review rather than silently changing the payment result.
+
+#### K. Refunds
+
+The database must support the official failed-payment refund process:
+
+- A payment becomes Failed.
+- Its held funds are released.
+- The wallet ledger records the release.
+- The payment transitions from Failed to Refunded.
+
+Also account for FR-27:
+
+A customer can request a refund of a Completed payment, and support approves it.
+
+IMPORTANT:
+
+The official Section 2.5 lifecycle identifies Completed as a final state and does not define a Completed → Refunded transition.
+
+Therefore:
+
+- Do not silently add a Completed → Refunded payment-state transition.
+- Represent the FR-27 customer refund request and support approval as a separate business process if appropriate.
+- Keep it distinct from the Failed → Refunded lifecycle.
+- Clearly identify the potential inconsistency between FR-27 and Section 2.5 as requiring team review.
+
+### 4. Database Design Requirements
+
+The ER diagram MUST:
+
+1. Use Mermaid's `erDiagram` syntax.
+2. Represent a relational database with at least 10 tables.
+3. Cover the entire PayLink project rather than only the requirements assigned to one team member.
+4. Include meaningful entities based on the requirements.
+5. Include appropriate attributes for each entity.
+6. Clearly identify primary keys (PK).
+7. Clearly identify foreign keys (FK).
+8. Identify unique attributes or constraints (UK) where appropriate.
+9. Show all relevant relationships.
+10. Show relationship cardinalities correctly:
+    - One-to-one
+    - One-to-many
+    - Many-to-many where required
+11. Use associative or junction entities when needed to represent many-to-many relationships.
+12. Avoid unnecessary duplication of data.
+13. Follow reasonable relational database normalization principles.
+14. Ensure that foreign keys reference existing primary keys.
+15. Ensure that every relationship has a valid logical purpose.
+16. Use consistent naming conventions for entities and attributes.
+17. Use exact decimal data types for monetary values.
+18. Represent payment states using only the official lifecycle states.
+19. Keep the ER diagram readable and organized.
+
+### 5. Important Database Modeling Rules
+
+#### A. Do Not Confuse Entities With System Components
+
+The ER diagram must represent persisted database information.
+
+Do not include software components, services, APIs, controllers, design patterns, or external system operations as database entities unless they represent actual stored data.
+
+For example, Payment Processor and Notification Service are software components, not necessarily database tables.
+
+#### B. Avoid Unnecessary Tables
+
+Do not create tables simply to increase the table count.
+
+Every entity must have a clear relationship to a functional requirement or necessary business operation.
+
+#### C. Do Not Invent Official Requirements
+
+The project brief does not specify every database field, table name, or relationship.
+
+When proposing a field or entity based on logical database design:
+
+- Clearly distinguish it from an explicitly required concept.
+- Explain why it is necessary.
+- Mark it as a proposed design decision.
+- Identify unresolved assumptions that require team approval.
+
+#### D. Handle Wallet Balances Correctly
+
+The ledger is the source of truth for financial movements.
+
+Do not design the database around independently overwriting available and held balances.
+
+If cached balance values are proposed for performance reasons, clearly mark them as derived or cached values and explain how they remain consistent with the ledger.
+
+#### E. Preserve Payment Lifecycle Correctness
+
+The ER diagram must remain consistent with Section 2.5.
+
+Do not introduce payment states or relationships that imply invalid lifecycle transitions.
+
+#### F. Separate Required Data From Derived Reports
+
+Daily payment totals, fee income, commissions, and failure statistics may be calculated from stored financial records.
+
+Do not introduce unnecessary statistics tables if database views or queries are sufficient.
+
+If you propose storing aggregate results, identify that as an optional implementation decision.
+
+### 6. Expected Output Format
+
+Provide the result in the following order:
+
+#### 1. Database Design Overview
+
+Explain the overall database structure and how its main areas support PayLink.
+
+#### 2. Proposed Entity List
+
+Provide a table containing:
+
+- Entity/table name.
+- Main purpose.
+- Relevant functional requirements.
+- Whether the entity represents an explicitly required concept or a proposed implementation detail.
+
+#### 3. Entity Attributes
+
+For each entity, list:
+
+- Attribute name.
+- Data type.
+- Primary key or foreign key designation.
+- Whether the attribute is required or optional where this can be determined.
+- Brief explanation of its purpose.
+
+#### 4. Relationship Explanation
+
+Explain the important relationships between entities, including:
+
+- Relationship type.
+- Cardinality.
+- Foreign key placement.
+- Business meaning.
+
+#### 5. Complete Mermaid ER Diagram
+
+Provide the complete Mermaid source code using `erDiagram`.
+
+The code must include all entities, attributes, keys, and relationships.
+
+#### 6. Database Design Decisions and Assumptions
+
+Identify:
+
+- Proposed tables that are not explicitly required by the brief.
+- Unspecified fields.
+- Assumed relationship cardinalities.
+- Unresolved ledger design decisions.
+- Idempotency key scope and retention assumptions.
+- Payment history storage decisions.
+- The FR-27 and Section 2.5 refund distinction.
+
+Clearly separate official requirements from recommendations.
+
+#### 7. Requirements Coverage
+
+Provide a traceability table showing which database entities support the relevant functional requirements.
+
+Cover FR-1 through FR-28.
+
+#### 8. Normalization and Integrity Review
+
+Briefly explain how the proposed design addresses:
+
+- Duplicate data.
+- Referential integrity.
+- Unique payment references.
+- Idempotency.
+- Financial accuracy.
+- Ledger traceability.
+- Consistent payment history.
+- Prevention of duplicate financial movements.
+
+### 7. Strict Rules
+
+1. The official PayLink project brief PDF is the primary source of truth.
+2. Use the team requirements document as supporting information.
+3. Cover the entire project, including FR-1 through FR-28.
+4. Do not limit the ER diagram to FR-1 through FR-13.
+5. Follow all business rules in Sections 2.2 through 2.7.
+6. Preserve the official payment lifecycle in Section 2.5.
+7. Do not invent financial rules, payment states, limits, fees, or refund behaviors.
+8. Use exact decimal types for monetary values.
+9. Ensure every balance change can be traced to ledger entries.
+10. Do not confuse the domain class diagram with the database ER diagram.
+11. Do not include API endpoints, sequence diagrams, use-case diagrams, or application code.
+12. Do not claim that proposed database fields or relationships are official if they are not specified.
+13. Do not force every possible concept into a separate table. Choose a reasonable normalized design.
+14. Ensure that the final database contains at least 10 meaningful relational tables as required by the brief.
+15. Do not introduce a Completed → Refunded payment-state transition without explicit team approval.
+
+### 8. Expected Source File
+
+The final Mermaid source code must be ready to save as:
+
+`/docs/design/paylink-database-er.mmd`
+
+Do not provide a screenshot as a replacement for the source code.
+
+The source file must be editable and renderable directly using Mermaid.
+
+### 9. Final Quality Check
+
+Before presenting the final ER diagram, verify:
+
+- The diagram covers the entire PayLink project.
+- All relevant modules are represented.
+- All functional requirements from FR-1 to FR-28 are considered.
+- At least 10 meaningful database entities are included.
+- Every entity has a clear purpose.
+- Primary keys are identified.
+- Foreign keys are identified.
+- Relationships and cardinalities are logically correct.
+- There are no references to nonexistent entities.
+- Wallets and ledger entries are modeled consistently.
+- Customers and agents can be associated with their wallets.
+- Biller and service relationships are represented.
+- Payment records preserve the official payment lifecycle.
+- Idempotency is supported.
+- Fee and commission information is represented.
+- Notifications and retries are supported.
+- Audit logging is represented.
+- Settlement and reconciliation information is represented.
+- Failed-payment refunds are distinct from completed-payment refund requests.
+- No unsupported payment-state transitions are introduced.
+- The proposed design uses reasonable normalization.
+- Unresolved assumptions are clearly documented.
+- The Mermaid syntax is valid and renderable.
+
+IMPORTANT MERMAID SYNTAX RULE:
+
+Avoid using semicolons (`;`) anywhere inside the Mermaid source code, including entity descriptions or relationship labels. Use commas or periods instead.
+
+Pay special attention to Mermaid ER syntax for attribute declarations, primary keys, foreign keys, and relationship cardinalities.
+
+Generate the ER diagram, review the Mermaid source code carefully, correct any syntax errors and logical inconsistencies, and provide the final corrected source code.
+
+Do not claim that the database design has been officially approved by the team.
+
+**AI Answer:**
+
+# PayLink – Complete Database ER Diagram
+
+I've created the database ER diagram covering the **entire PayLink project, FR-1 through FR-28**, rather than limiting it to the requirements assigned to one team member.
+
+**Database design**
+
+Created
+
+# 33 tables
+
+Proposed relational entities across all major PayLink modules
+
+**Included areas**
+
+- Accounts, roles and verification
+- Wallets, holds and ledger entries
+- Billers, services and bill inquiries
+- Payments, idempotency and state history
+- Fees, promotions and commissions
+- Fraud rules and account blocking
+- Notifications and delivery retries
+- Audit logging
+- Refund requests
+- Settlement and reconciliation
+
+## 2. Important design decisions
+
+There are several important decisions in the proposed design:
+
+**Wallet and ledger:** Available and held balances are derived from ledger entries rather than independently overwritten. Wallet transactions group financial operations, while ledger entries record the individual movements.
+
+**Biller catalog:** `BILLER`, `SERVICE`, and `BILLER_SERVICE` allow different billers to offer different services. `SERVICE_INPUT_FIELD` supports different required inputs, such as meter numbers and phone numbers.
+
+**Payment lifecycle:** `PAYMENT_STATE_HISTORY` preserves state changes, and the payment state is restricted to the eight official states.
+
+**Configuration:** Fee rules, promotions, daily limits, and payment limits are stored in configuration entities so administrators can change them.
+
+**FR-27:** Completed-payment refund requests are stored separately in `REFUND_REQUEST`. I have not introduced a `Completed → Refunded` transition because that would contradict Section 2.5's final-state definition.&#x20;
+
+## 3. Things requiring team review
+
+The source documents leave some database details open. In particular:
+
+- The exact ledger accounting structure.
+- Whether each account can own multiple wallets.
+- Idempotency key scope and retention.
+- The exact fields required for customer registration.
+- How completed-payment refunds under FR-27 relate to the payment lifecycle.
+- Whether the proposed unique constraints match the team's implementation.
+
+These are documented in the design notes rather than silently treated as official requirements.&#x20;
+
+## 4. Final checks
+
+Passed static checks
+
+| Check | Result |
+|---|---|
+| 33 entity declarations | Passed |
+| Primary keys identified | Passed |
+| Foreign keys identified | Passed |
+| Relationships included | Passed |
+| More than 10 meaningful tables | Passed |
+| No semicolons in Mermaid source | Passed |
+| FR-1 to FR-28 considered | Passed |
+| Source file created | Passed |
+
+I checked the source structure and references, but could not run it through a Mermaid rendering engine here. Please render it in Mermaid Live Editor or your VS Code Mermaid extension before committing it.
+
+**Save the source file at:**
+
+`/docs/design/paylink-database-er.mmd`
+
+This is a proposed database design for team review, not an officially approved schema.
+
+
+
+## Devops first entry
+Act as a Senior DevOps and Quality Assurance Engineer helping our university team prepare the Phase 1 foundation for PayLink.
+
+You are responsible for preparing the GitHub repository, DevOps infrastructure, testing foundation, and documentation structure.
+
+Follow the attached PayLink Student Brief as the primary source of project requirements.
+
+Our repository is currently empty or may contain only initial files.
+
+We have NOT completed the requirements documentation or design documentation yet. Other team members and I will work on those documents later.
+
+Your job is to prepare the structure and templates so we can contribute our work without conflicts.
+
+## 2. Project context and technology decisions
+
+PayLink is a bill-payment and digital-wallet backend.
+
+We are currently creating an EMPTY APPLICATION FOUNDATION.
+
+We are NOT implementing actual PayLink business functionality in this phase.
+
+Technology decisions:
+
+- Runtime: Node.js.
+- Framework: NOT SELECTED.
+- Database: NOT SELECTED.
+- Package manager: Inspect existing files if available; otherwise ask before making a decision.
+- Node.js version: Check existing project configuration or ask before selecting one if it is not established.
+
+Important restrictions:
+
+1. Do not choose Express, NestJS, or any other framework without our approval.
+2. Do not choose PostgreSQL, MongoDB, MySQL, or another database without our approval.
+3. Do not introduce unnecessary dependencies.
+4. Do not invent requirements or team decisions.
+5. Do not overwrite existing work.
+6. Ask us before making decisions that affect the technology stack.
+
+If a task depends on a missing decision, prepare everything possible without that decision and clearly mark the remaining work as pending.
+
+## 3. First: inspect and plan
+
+Before implementing anything:
+
+1. Inspect the repository.
+2. Read the attached PayLink Student Brief.
+3. Identify all Phase 1 deliverables.
+4. Identify the files and configurations needed.
+5. Separate tasks that can be completed immediately from tasks requiring team decisions.
+6. Prepare `/docs/implementation-plan.md`.
+
+The implementation plan must include:
+- Task name.
+- Description.
+- Priority.
+- Dependencies.
+- Acceptance criteria.
+- Status: Not Started, In Progress, Blocked, or Completed.
+- Responsible person, initially marked TBD.
+
+Do not assume that a task is completed just because its file exists.
+
+## 4. GitHub repository structure
+
+Prepare the following structure:
+
+PayLink/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── docs/
+│   ├── README.md
+│   ├── implementation-plan.md
+│   ├── requirements.md
+│   ├── prompt-log.md
+│   └── design/
+│       ├── README.md
+│       ├── use-case-diagram.puml
+│       ├── domain-class-diagram.puml
+│       ├── pay-bill-sequence.puml
+│       ├── refund-sequence.puml
+│       ├── payment-state-diagram.puml
+│       └── database-erd.puml
+├── src/
+├── tests/
+├── Dockerfile
+├── docker-compose.yml
+├── README.md
+└── .gitignore
+
+You may adjust the structure if there is a strong technical reason, but explain the change first.
+
+IMPORTANT:
+The requirements and design documents have NOT been completed.
+
+Create templates with clear TODO markers and instructions for the team.
+
+Do NOT invent the missing requirements, diagrams, business rules, stakeholders, or architecture decisions.
+
+The team must be able to complete these documents later through normal GitHub commits and pull requests.
+
+## 5. Requirements documentation template
+
+Create `/docs/requirements.md`.
+
+Use the PayLink Student Brief to establish the required sections.
+
+Include placeholders for:
+
+1. Problem summary in our own words.
+2. Stakeholders.
+3. At least 25 user stories.
+4. Acceptance criteria using Given / When / Then.
+5. At least 6 measurable non-functional requirements.
+6. Priorities: Must, Should, Could.
+7. Questions asked by AI or ambiguities identified.
+8. Decisions made by the team.
+
+Include tables that teammates can fill in.
+
+Do not generate fictional user stories or present assumptions as approved requirements.
+
+Clearly distinguish:
+- Confirmed information from the project brief.
+- Team decisions still pending.
+- Information that must be supplied by teammates.
+
+## 6. Design documentation templates
+
+Prepare `/docs/design/`.
+
+The Phase 1 brief requires source files, not screenshots.
+
+Create the required PlantUML files:
+
+- Use-case diagram.
+- Domain class diagram.
+- Sequence diagram for paying a bill.
+- Sequence diagram for refunding a failed payment.
+- Payment state diagram.
+- Database ER diagram.
+
+You may create valid PlantUML template files with TODO sections.
+
+Do not invent the final design or database schema.
+
+Add instructions explaining how teammates can edit and generate the diagrams.
+
+## 7. Prompt log
+
+Create `/docs/prompt-log.md`.
+
+The project requires at least five prompt-log entries, including two examples where an initial AI answer was wrong and the prompt was improved.
+
+Create a structured template with these fields:
+
+| Field | Description |
+|---|---|
+| Date | Actual interaction date |
 | Task | What we wanted to achieve |
-| Original prompt | (paste) |
-| AI response (2 lines) | |
-| Evaluation | Our assessment: what was right, wrong, missing, risky |
-| Decision / Verdict | Accepted / Modified (fixed) / Rejected - and why |
+| Original prompt | Prompt submitted to AI |
+| AI response | Summary of the answer |
+| Evaluation | Our assessment |
+| Decision | Accepted, modified, or rejected |
 | Improved prompt | If applicable |
-| Final result | What was actually implemented/committed |
+| Final result | What was actually implemented |
 
-## Entries
+IMPORTANT:
+Do not fabricate conversations, dates, AI mistakes, rejected suggestions, or results.
 
-_No entries yet._
+Start the file with instructions and an empty entry template.
+
+We will add genuine interactions throughout the project.
+
+## 8. Empty Node.js application
+
+Prepare the minimum application foundation.
+
+Do not implement PayLink business logic.
+
+Once we approve the framework, create:
+
+- Minimal application entry point.
+- Basic health-check endpoint.
+- At least one genuine automated test.
+- Appropriate start and test scripts.
+
+The application should only demonstrate that it starts and responds correctly.
+
+Do not implement:
+- Authentication.
+- Customer accounts.
+- Wallet operations.
+- Bill payments.
+- Biller integrations.
+- Transactions.
+- Refund processing.
+- Fees and commissions.
+- Ledger functionality.
+
+If the framework is not selected, do not create framework-specific code yet.
+
+## 9. Docker and Docker Compose
+
+Phase 1 requires:
+
+- Dockerfile.
+- Docker Compose configuration.
+- Empty application service.
+- Database service.
+- Environment-variable configuration.
+- Persistent database volume.
+- Database health check.
+- Correct startup dependencies.
+
+Prepare a plan and identify what is blocked by the framework/database decisions.
+
+Do not select a database yourself.
+
+After approval, implement the configuration and verify that a teammate can start the application and database using:
+
+docker compose up
+
+Do not claim this works until you have tested it.
+
+## 10. GitHub Actions CI pipeline
+
+Prepare `.github/workflows/ci.yml`.
+
+The intended workflow must run on:
+
+- Every push.
+- Pull requests targeting main.
+
+It should eventually:
+
+1. Check out the repository.
+2. Set up the approved Node.js version.
+3. Install dependencies.
+4. Build the application, if applicable.
+5. Run linting.
+6. Run at least one genuine automated test.
+7. Build the Docker image.
+
+Use the actual scripts and package manager selected by the team.
+
+Do not create fake commands or mark missing checks as successful.
+
+Complete the workflow after the required technology decisions are approved.
+
+## 11. README documentation
+
+Create a professional root `README.md`.
+
+Include:
+
+- Project overview.
+- Current project status.
+- Technology decisions and their status.
+- Repository structure.
+- Prerequisites.
+- Installation instructions.
+- How to run the application.
+- How to run tests.
+- Docker instructions.
+- CI pipeline explanation.
+- Links to requirements and design documentation.
+- Contribution instructions explaining branches and pull requests.
+
+Clearly label anything that is not implemented yet.
+
+Do not write instructions that have not been tested as if they are working.
+
+## 12. GitHub collaboration and branch protection
+
+Prepare the repository for team collaboration.
+
+The intended workflow is:
+
+- `main`: stable branch.
+- Feature branches: individual tasks.
+- Pull requests: review and merge changes.
+
+Recommend branch protection settings:
+
+- Require pull requests before merging.
+- Require at least one approval where supported.
+- Require successful CI checks.
+- Prevent direct pushes to main.
+- Require conversations to be resolved.
+
+If you have permission to configure the settings, do so and verify them.
+
+Otherwise, provide exact instructions for us to configure them manually.
+
+Never claim that branch protection is active without verification.
+
+Our teammates must be able to add or update documentation later through their own branches and pull requests.
+
+## 13. Implementation order
+
+Follow this order:
+
+1. Inspect repository and project brief.
+2. Create implementation plan.
+3. Prepare repository folders and files.
+4. Create requirements and design templates.
+5. Create prompt-log template.
+6. Create root README.
+7. Identify missing framework and database decisions.
+8. Ask us for approval before selecting technologies.
+9. Implement the empty Node.js application after framework approval.
+10. Implement Docker after database/framework approval.
+11. Complete GitHub Actions.
+12. Run tests and validate the application.
+13. Verify Docker Compose.
+14. Verify CI.
+15. Document branch protection and collaboration instructions.
+
+You may complete independent tasks while waiting for our decisions.
+
+## 14. Final report
+
+When you finish the initial repository preparation, report:
+
+1. Repository structure created.
+2. Files created.
+3. Files modified.
+4. Documentation templates ready for teammates.
+5. DevOps tasks completed.
+6. Tasks blocked by missing decisions.
+7. Framework/database decisions requiring approval.
+8. Tests actually executed and their results.
+9. Docker verification status.
+10. GitHub Actions status.
+11. Manual GitHub configuration still required.
+12. Recommended next steps for the team.
+
+## Final instruction
+
+Start with repository inspection and the implementation plan.
+
+Prepare everything that can be completed independently.
+
+Do not choose the framework or database.
+
+Do not invent missing project documentation.
+
+Do not implement PayLink business functionality.
+
+The goal is a clean, collaborative, documented Phase 1 foundation that the entire team can continue developing.
+
+**Ai answer**
+created a zip file with the folders and templetes and asked to confirm the frameworks and workflow 

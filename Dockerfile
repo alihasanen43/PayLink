@@ -1,9 +1,21 @@
-# PayLink - Dockerfile
-# STATUS: BLOCKED - waiting for team decisions (see docs/implementation-plan.md):
-#   - Node.js version
-#   - Package manager
-#   - Framework (application entry point / start command)
-# Nothing here is functional yet. Do not build this file until it is completed.
-#
-# TODO (after approval): base image (pinned Node version), copy manifests,
-# install deps with the chosen package manager, copy src, expose port, CMD start.
+# PayLink - empty NestJS app (Phase 1). Node 22 LTS, npm.
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY tsconfig*.json ./
+COPY src ./src
+RUN npm run build
+
+FROM node:22-alpine
+ENV NODE_ENV=production PORT=3000
+WORKDIR /app
+COPY package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi \
+    && npm cache clean --force
+COPY --from=build /app/dist ./dist
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=10 \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "dist/main.js"]
