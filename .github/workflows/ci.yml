@@ -17,9 +17,9 @@ jobs:
           for f in README.md Dockerfile docker-compose.yml .gitignore \
                    docs/README.md docs/implementation-plan.md docs/requirements.md \
                    docs/prompt-log.md docs/design/README.md \
-                   docs/design/use-case-diagram.puml docs/design/domain-class-diagram.puml \
-                   docs/design/pay-bill-sequence.puml docs/design/refund-sequence.puml \
-                   docs/design/payment-state-diagram.puml docs/design/database-erd.puml; do
+                   docs/design/use-case-diagram.md docs/design/domain-class-diagram.md \
+                   docs/design/pay-bill-sequence.md docs/design/refund-sequence.md \
+                   docs/design/payment-state-diagram.md docs/design/database-erd.md; do
             if [ ! -f "$f" ]; then echo "MISSING: $f"; missing=1; fi
           done
           exit $missing
