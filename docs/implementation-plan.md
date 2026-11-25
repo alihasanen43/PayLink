@@ -5,7 +5,7 @@ Status values: Not Started | In Progress | Blocked | Completed. Responsible: TBD
 
 ## Deliverables (Student Brief Sec. 4, Phase 1 = 30 pts)
 1. Requirements pack (PDF + `/docs/requirements.md`) - 10 pts
-2. Design pack (PlantUML/Mermaid sources) - 10 pts
+2. Design pack (Mermaid sources) - 10 pts
 3. DevOps foundation (protected main, PR rules, Dockerfile + compose with empty app + DB, CI build/lint/test) - 5 pts
 4. Prompt log (>= 5 entries, 2 with wrong first answer) - 5 pts
 Done when: clone, `docker compose up`, app starts, green pipeline on `phase-1` tag. One PDF report uploaded to the course page.
@@ -17,7 +17,7 @@ Done when: clone, `docker compose up`, app starts, green pipeline on `phase-1` t
 | T2 | Repo scaffold | Folders and placeholder files per prompt Sec. 4 | High | T1 | Structure matches; merged via PR | In Progress (scaffold zip prepared, not yet committed) | TBD |
 | T3 | Requirements template | `docs/requirements.md` with tables | High | T2 | Sections for all 8 items; confirmed vs pending clearly marked | In Progress (template made) | TBD |
 | T4 | Requirements content | Problem summary, stakeholders, >= 25 stories, G/W/T, >= 6 NFRs, ambiguities, decisions | High | T3, team | All counts met; testable; prioritised | Not Started | TBD |
-| T5 | Design templates | 6 `.puml` files + design README | High | T2 | Files exist with TODO markers | In Progress (templates made, rendering untested) | TBD |
+| T5 | Design templates | 6 Mermaid `.md` files + design README | High | T2 | Files exist with TODO markers | In Progress (templates made, rendering untested) | TBD |
 | T6 | Design content | Complete 6 diagrams, consistent with each other | High | T4 | Render without errors; match brief Sec. 2.5 transitions | Not Started | TBD |
 | T7 | Prompt-log template | `docs/prompt-log.md` | Medium | T2 | Template + rules present | In Progress (template made) | TBD |
 | T8 | Prompt-log entries | >= 5 real entries, 2 wrong-first-answer | High | ongoing | Honest, structured entries | Not Started | TBD |
@@ -38,4 +38,4 @@ Done when: clone, `docker compose up`, app starts, green pipeline on `phase-1` t
 ## Notes
 - The GitHub repo link could not be inspected (robots restriction on fetch; clone needs authentication - likely private as the brief requires).
 - Time is very short: Phase 1 is due the day after this plan was written. Late penalty: 10% per day.
-- Prompt Sec. 4 says Mermaid is also allowed by the brief; PlantUML was chosen per prompt.
+- Team chose Mermaid (allowed by the brief) instead of PlantUML.

@@ -1,8 +1,0 @@
-@startuml
-title Pay a Bill - Sequence (TEMPLATE - not final)
-participant "TODO: participant" as P1
-note over P1
-  TODO (team): model the flow of brief Sec. 2.2 including failure paths
-  (timeout, biller refusal, insufficient funds, fraud rejection).
-end note
-@enduml
