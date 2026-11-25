@@ -24,14 +24,32 @@ jobs:
           done
           exit $missing
 
-  # TODO (blocked: Node version, package manager, framework, lint tool, test runner):
-  # app:
-  #   - set up approved Node.js version
-  #   - install dependencies (chosen package manager)
-  #   - build (if applicable)
-  #   - lint
-  #   - run automated tests
-  # docker:
-  #   - build Docker image
-  # Add these only with real scripts from package.json. Do not add placeholder
-  # commands that pretend to pass.
+  app:
+    name: Lint, build, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  docker:
+    name: Docker compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start app + database
+        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Check /health
+        run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/health
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

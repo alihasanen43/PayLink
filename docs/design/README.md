@@ -7,8 +7,8 @@ Four diagrams are drafted; two are still templates with TODO markers. Generate d
 
 | File | Diagram | Based on brief | Owner | Status |
 |---|---|---|---|---|
-| use-case-diagram.md | Use cases (flowchart style) | Sec. 3.2 (FR list) | TBD | Template |
-| domain-class-diagram.md | Domain classes | Sec. 2.3, 3.1 | TBD | Template |
+| use-case-diagram.md | Use cases (flowchart style) | Sec. 3.2 (FR list) | TBD | Drafted |
+| domain-class-diagram.md | Domain classes | Sec. 2.3, 3.1 | TBD | Drafted |
 | pay-bill-sequence.md | Pay a bill | Sec. 2.2 | Youssef | Drafted - pending team review |
 | refund-sequence.md | Refund a failed payment | Sec. 2.5, FR-12 | Youssef | Drafted - pending team review |
 | payment-state-diagram.md | Payment states | Sec. 2.5 | Youssef | Drafted - pending team review |

@@ -8,20 +8,20 @@ This repository currently holds the **Phase 1 foundation only** - no PayLink bus
 |---|---|
 | Repo structure, docs templates | Created (templates, not completed) |
 | Requirements / design docs | **Not done** - team to complete |
-| Node.js application | **Not started** - blocked on framework decision |
-| Docker / Compose | **Not implemented** - blocked on framework + database decision |
-| CI | Skeleton only (structure check); full pipeline blocked |
+| Node.js application | Empty NestJS app with `GET /health` |
+| Docker / Compose | App + PostgreSQL 16 (healthcheck, named volume) |
+| CI | Structure check, lint/build/test, docker compose smoke test |
 | Branch protection | **Not verified** - see `docs/github-setup.md` |
 
 ## Technology decisions
 | Item | Decision |
 |---|---|
 | Runtime | Node.js |
-| Node.js version | PENDING |
-| Package manager | PENDING |
-| Framework | PENDING (brief lists NestJS as its Node option) |
-| Database | PENDING (brief: relational, >= 10 tables, migrations in repo) |
-| Test framework / linter | PENDING |
+| Node.js version | 22 LTS |
+| Package manager | npm |
+| Framework | NestJS 10 |
+| Database | PostgreSQL 16 |
+| Test framework / linter | Jest (ts-jest) / ESLint + typescript-eslint |
 
 ## Repository structure
 ```
@@ -33,11 +33,23 @@ Dockerfile                 (placeholder)
 docker-compose.yml         (placeholder)
 ```
 
-## Prerequisites / install / run / test / Docker
-**Not available yet.** To be written after the technology decisions are approved and tested.
+## Run with Docker
+```
+git clone https://github.com/alihasanen43/PayLink.git && cd PayLink
+docker compose up --build
+curl http://localhost:3000/health   # {"status":"ok"}
+```
+Defaults work without a `.env`; copy `.env.example` to `.env` to override.
+
+## Local development (Node 22, npm)
+```
+npm install
+npm run lint && npm run build && npm test
+npm start            # after build
+```
 
 ## CI pipeline
-Currently only checks that required Phase 1 files exist. Target: checkout, setup Node, install, build, lint, test, build Docker image - on every push and on PRs to `main`.
+On every push (and PRs to `main`): structure check, `npm` lint + build + test, and a `docker compose up` smoke test that curls `/health`.
 
 ## Documentation
 - [Docs index](docs/README.md) | [Requirements](docs/requirements.md) | [Design](docs/design/README.md)
