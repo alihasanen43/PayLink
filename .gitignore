@@ -21,5 +21,5 @@ Thumbs.db
 # Local Docker data
 pgdata/
 mysql-data/
-# Generated diagram images (PlantUML sources are what we commit)
+# Generated diagram images (Mermaid sources are what we commit)
 docs/design/out/

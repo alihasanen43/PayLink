@@ -18,7 +18,7 @@ Done when: clone, `docker compose up`, app starts, green pipeline on `phase-1` t
 | T3 | Requirements template | `docs/requirements.md` with tables | High | T2 | Sections for all 8 items; confirmed vs pending clearly marked | In Progress (template made) | TBD |
 | T4 | Requirements content | Problem summary, stakeholders, >= 25 stories, G/W/T, >= 6 NFRs, ambiguities, decisions | High | T3, team | All counts met; testable; prioritised | Not Started | TBD |
 | T5 | Design templates | 6 Mermaid `.md` files + design README | High | T2 | Files exist with TODO markers | In Progress (templates made, rendering untested) | TBD |
-| T6 | Design content | Complete 6 diagrams, consistent with each other | High | T4 | Render without errors; match brief Sec. 2.5 transitions | Not Started | TBD |
+| T6 | Design content | Complete 6 diagrams, consistent with each other | High | T4 | Render without errors; match brief Sec. 2.5 transitions | In Progress (4 of 6 drafted; use-case and domain class not started) | TBD |
 | T7 | Prompt-log template | `docs/prompt-log.md` | Medium | T2 | Template + rules present | In Progress (template made) | TBD |
 | T8 | Prompt-log entries | >= 5 real entries, 2 wrong-first-answer | High | ongoing | Honest, structured entries | Not Started | TBD |
 | T9 | Root README | Overview, status, contribution flow | Medium | T2 | Untested instructions clearly labelled | In Progress (draft made) | TBD |
