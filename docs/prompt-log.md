@@ -2182,3 +2182,862 @@ The goal is a clean, collaborative, documented Phase 1 foundation that the entir
 
 **Ai answer**
 created a zip file with the folders and templetes and asked to confirm the frameworks and workflow 
+
+# Entry 6 – Ensuring all diagrams are unified
+
+## Prompt 6 PayLink – Business Rule Ambiguity Resolution and Design Decision Register
+
+Act as a Senior Software Architect, Financial Systems Analyst, and Requirements Engineer specializing in digital wallets, payment processing, accounting systems, and UML design.
+
+I am working on the PayLink university software engineering project in Egypt.
+
+I have attached:
+1. The official PayLink project brief PDF.
+2. The requirements document prepared by my team.
+3. The current PayLink design diagrams.
+
+Your task is to identify and analyze every unresolved business-rule or implementation decision that could affect the correctness or consistency of the diagrams.
+
+The official project brief is the PRIMARY and AUTHORITATIVE source. The team requirements document is secondary and may contain recommendations or assumptions that have not yet been approved.
+
+## 1. Main Objective
+
+Before modifying any diagrams, establish a clear decision register covering the unresolved details that affect:
+
+- Payment processing.
+- Wallet funding and holds.
+- Ledger and accounting.
+- Payment-state transitions.
+- Idempotency.
+- Asynchronous biller callbacks.
+- Timeout and retry behavior.
+- Reconciliation.
+- Failed-payment releases.
+- Completed-payment refund requests.
+- Agent payments and commissions.
+- Notifications.
+- Database constraints.
+
+Do not generate replacement diagrams in this task.
+
+## 2. Mandatory Official Rules
+
+Preserve the official payment lifecycle:
+
+| From | Event | To |
+|---|---|---|
+| Initiated | Fraud checks pass and wallet has enough funds | FundsHeld |
+| Initiated | Fraud checks fail or funds are insufficient | Rejected |
+| FundsHeld | Request sent to biller | SentToBiller |
+| SentToBiller | Biller confirms | Completed |
+| SentToBiller | Biller refuses | Failed |
+| SentToBiller | No response within timeout | Unknown |
+| Unknown | Biller later confirms | Completed |
+| Unknown | Biller later refuses or reconciliation finds no payment | Failed |
+| Failed | Hold released to wallet | Refunded |
+
+Do not add payment states or transitions.
+
+In particular:
+- Completed, Rejected, and Refunded are final states.
+- Unknown must not be refunded automatically.
+- A successful payment must be finalized only after a definitive confirmation.
+- Every financial movement must have a ledger entry.
+- Duplicate requests and callbacks must not cause duplicate financial movements.
+
+## 3. Decisions That Require Analysis
+
+Analyze at least the following questions from the team's requirements document.
+
+### A. Payment and Idempotency
+
+**Q-15 – Idempotency key scope**
+
+Determine:
+- Whether the key is unique globally or per customer.
+- Whether a payment can exist before its idempotency record is fully linked.
+- How long the record should be retained.
+- How a reused key with different payment data should be handled.
+
+**Q-20 – Retry timing**
+
+Determine whether the 1, 5, and 15-minute retry times are measured from the original timeout or from the previous attempt.
+
+Do not invent a definitive timing interpretation.
+
+### B. TopUpNet and External Callbacks
+
+**Q-22 – Callback authentication**
+
+Determine how callbacks should be authenticated and how unknown payment references should be handled.
+
+**Q-23 – Contradictory callbacks**
+
+Determine how the system should respond if a callback contradicts a previously applied result.
+
+Prevent automatic duplicate financial movements.
+
+**Q-24 – TopUpNet accepted response**
+
+The official brief states that TopUpNet returns accepted first and later sends a success or failed callback.
+
+Analyze:
+- Whether accepted is a non-final acknowledgement.
+- Whether the payment remains SentToBiller while waiting for the callback.
+- How the 10-second live-biller timeout applies.
+- When Unknown should begin.
+- Whether callbacks can arrive while SentToBiller or Unknown.
+
+Do not introduce an Accepted payment state.
+
+The exact timeout/callback waiting policy requires confirmation.
+
+### C. Agent Payments
+
+**Q-27 – Which wallet funds an agent-assisted payment?**
+
+Consider:
+- Customer wallet.
+- Agent wallet.
+- Customer authorization.
+- Daily payment limits.
+- Payment velocity.
+- Commission crediting.
+
+The team's proposed decision is to debit the customer's wallet, but it is not yet approved.
+
+Do not present it as an official requirement.
+
+### D. Notifications
+
+**Q-32 – Notifications for Rejected payments**
+
+The official brief requires SMS and push messages on completion and failure. Determine whether Rejected should be treated as a notification-triggering failure.
+
+**Q-33 – Notification retries**
+
+Determine:
+- Whether the initial attempt plus three retries means four total attempts.
+- Which channels are covered by the official retry rule.
+- Whether the team wants to extend the rule to push notifications.
+
+Do not treat proposed push retry behavior as an official rule.
+
+### E. Reconciliation
+
+**Q-36 – Missing settlement records**
+
+Determine when the absence of a payment from a settlement file proves that the biller did not receive it.
+
+A missing record in an incomplete or irrelevant settlement file must not cause an automatic refund.
+
+**Q-37 – Settlement file lists a previously Failed or Refunded payment**
+
+Determine how the discrepancy should be reported and investigated without automatically changing the payment state or creating a second financial movement.
+
+### F. Completed-Payment Refunds
+
+**Q-39 – Refunding Completed payments**
+
+The official lifecycle makes Completed final, while FR-27 allows customers to request a refund of a completed payment.
+
+Analyze the team's recommendation:
+- Keep Payment.state = Completed.
+- Track the separate refund process using RefundRequest.
+- Record approved refund movements in the wallet ledger.
+- Do not add Completed → Refunded.
+
+Clearly explain why this avoids an invalid state transition.
+
+**Q-40 – Refund terms**
+
+Identify decisions required for:
+- Full or partial refund.
+- Refundable amount.
+- Service fee treatment.
+- Agent commission treatment.
+- Biller interaction.
+- Rejection of requests.
+- Duplicate approval prevention.
+
+### G. Payment Limits
+
+**Q-44 – Amount used for limit checks**
+
+The requirements document recommends using the bill amount rather than the total including the service fee.
+
+Explain the implications and identify the decision that the team needs to approve.
+
+Also identify any relevant dependencies on:
+- Daily limit calculations.
+- Concurrent payments.
+- Basic and Verified accounts.
+- Single-payment limits.
+
+## 4. Required Output
+
+Produce a decision register using this format:
+
+| Decision ID | Question | Official Brief Rule | Team's Current Recommendation | Alternatives | Consequence for the Diagrams | Recommended Decision | Approval Status |
+|---|---|---|---|---|---|---|---|
+
+For each issue:
+
+1. Identify the exact source of the requirement.
+2. Clearly distinguish confirmed facts from interpretations.
+3. Explain financial and technical consequences.
+4. Recommend a practical solution.
+5. Identify every diagram affected.
+6. Mark the recommendation as pending team approval.
+
+Then produce:
+
+### A. Confirmed Rules
+
+List only rules explicitly supported by the official project brief.
+
+### B. Decisions Requiring Team Approval
+
+List all unresolved decisions and the recommended options.
+
+### C. Cross-Diagram Impact
+
+Explain which decisions affect the:
+- Use-Case Diagram.
+- Domain Class Diagram.
+- Pay-Bill Sequence.
+- Refund Sequence.
+- Payment State Diagram.
+- ERD.
+
+### D. Implementation Invariants
+
+List the financial and lifecycle conditions that must always hold regardless of unresolved design choices.
+
+## 5. Strict Rules
+
+- Do not edit any diagram.
+- Do not invent official requirements.
+- Do not add payment states.
+- Do not alter the permitted payment lifecycle.
+- Do not confuse the failed-payment release workflow with FR-27 completed-payment refunds.
+- Do not approve decisions on behalf of the team.
+- Do not assume the team's recommendations have been accepted.
+- Cite the official brief and requirements document where relevant.
+
+The goal is to produce a decision register that can be used as the foundation for all subsequent diagram corrections.
+
+ # AI Answer Summary: 
+
+**Overall result: Requires corrections**
+
+The initial review examined all six PayLink diagrams and identified **18 issues**. The diagrams had a good foundation, but they were not yet consistent enough to be treated as one complete design package.
+
+### Issue breakdown
+
+| Severity | Number of issues |
+|---|---:|
+| Critical | 1 |
+| High | 7 |
+| Medium | 8 |
+| Low | 2 |
+| **Total** | **18** |
+
+### Main findings
+
+1. **Refund sequence:** Successful resolution of an `Unknown` payment did not finalize the original wallet hold or show all required financial movements.
+2. **TopUpNet:** The accepted acknowledgement and callbacks arriving while a payment was still `SentToBiller` were not fully represented.
+3. **Database constraints:** Idempotency-key uniqueness and duplicate-callback protection were insufficiently specified.
+4. **Use-case diagram:** The original diagram used flowchart notation rather than native UML use-case notation. Support Employee payment search was also missing.
+5. **Accounting and audit:** The domain class diagram and ERD did not fully agree about revenue accounts, ledger direction, and audit records.
+6. **Notifications:** The two sequence diagrams could create duplicate failure notifications.
+7. **Relationships:** Some class-diagram multiplicities differed from the corresponding ERD relationships.
+
+### What was already correct
+
+- The payment-state diagram contained the eight permitted states and transitions.
+- Funds were reserved before the biller was called.
+- Funds remained held while a payment was `Unknown`.
+- Completed-payment refund requests were separated from failed-payment releases.
+- The main Pay-Bill workflow had the correct financial ordering.
+
+### Initial conclusion
+
+The diagrams did not need to be restarted. The most important corrections concerned Unknown-payment settlement, TopUpNet's asynchronous workflow, database duplicate protection, and consistency between the accounting models.
+ # Prompt 7 - Final UML Design Package Validation and Cross-Diagram Consistency Audit
+
+Act as a Senior Software Architect, UML Reviewer, Database Architect, Financial Systems Engineer, and Software Design Auditor.
+
+I am providing the latest revised PayLink design package.
+
+Your task is to perform a FINAL, independent technical audit of all supplied diagrams.
+
+This is not another initial design-generation task. It is a verification and correction task.
+
+You must establish whether all diagrams:
+1. Comply with the official project requirements.
+2. Are individually correct.
+3. Are consistent with one another.
+4. Represent the same business processes and financial rules.
+5. Can collectively support the intended PayLink implementation.
+
+The official PayLink project brief PDF is the PRIMARY source of truth. The team's requirements document and approved design decision register are secondary references.
+
+Do not trust earlier AI reviews or corrections without checking the actual source files yourself.
+
+---
+
+# 1. Required Design Artifacts
+
+Review the latest versions of:
+
+1. Use-Case Diagram.
+2. Domain Class Diagram.
+3. Pay-Bill Sequence Diagram.
+4. Refund Failed Payment Sequence Diagram.
+5. Payment State Diagram.
+6. Database ERD.
+
+Expected file organization:
+
+- `/docs/design/use-case.puml`
+- `/docs/design/domain-class.mmd`
+- `/docs/design/pay-a-bill-sequence.mmd`
+- `/docs/design/refund-failed-payment-sequence.mmd`
+- `/docs/design/payment-state.mmd`
+- `/docs/design/database-erd.mmd`
+
+Use the actual repository filenames if they differ.
+
+Also read:
+
+- Official PayLink project brief.
+- Latest team requirements document.
+- Approved business-rule decision register, if available.
+
+Do not assume that all six files are correct just because they were previously reviewed.
+
+If a file is missing, state which checks cannot be completed.
+
+---
+
+# 2. Official Payment Lifecycle Validation
+
+Check every representation of the payment lifecycle.
+
+The only permitted states are:
+
+- Initiated
+- FundsHeld
+- SentToBiller
+- Completed
+- Failed
+- Unknown
+- Rejected
+- Refunded
+
+The only permitted transitions are:
+
+| From | Event | To |
+|---|---|---|
+| Initiated | Fraud checks pass and sufficient funds exist | FundsHeld |
+| Initiated | Fraud fails or funds are insufficient | Rejected |
+| FundsHeld | Payment request is sent | SentToBiller |
+| SentToBiller | Biller confirms | Completed |
+| SentToBiller | Biller refuses | Failed |
+| SentToBiller | No response within timeout | Unknown |
+| Unknown | Biller later confirms | Completed |
+| Unknown | Biller later refuses or reconciliation finds no payment | Failed |
+| Failed | Hold is released to wallet | Refunded |
+
+Verify that:
+
+- The state diagram has exactly these states and transitions.
+- The domain model contains the same payment-state values.
+- The ERD stores the same lifecycle values.
+- Both sequence diagrams use only permitted transitions.
+- No use case implies an invalid transition.
+- Completed, Rejected, and Refunded are final.
+- Unknown retains its held funds.
+- Completed-payment refunds do not add Completed-to-Refunded.
+
+Report every deviation.
+
+---
+
+# 3. Financial Correctness Audit
+
+This must be treated as a high-priority review.
+
+Verify that the entire design supports these invariants.
+
+## 3.1 Wallet Reservation
+
+- Fraud validation happens before reservation.
+- Available funds are checked atomically.
+- The total amount is reserved before the biller request.
+- Available balance decreases.
+- Held balance increases by the same amount.
+- The corresponding ledger records exist.
+- No payment can cause a negative available balance.
+
+## 3.2 Successful Payment
+
+For every success source:
+
+- Immediate biller confirmation.
+- TopUpNet success callback.
+- Successful status re-query.
+- Successful settlement reconciliation.
+
+Verify that the original hold is finalized exactly once.
+
+Check that the design records:
+- Wallet settlement movements.
+- Ledger entries.
+- PayLink service-fee income.
+- Agent commission when applicable.
+- Required audit records.
+- Customer completion notifications.
+
+A payment must not reach Completed while leaving its original hold incorrectly active.
+
+## 3.3 Failed Payment
+
+Verify that:
+
+- A definitive refusal leads to Failed.
+- Funds remain held until the separate release workflow executes.
+- The Refund sequence locates the original hold.
+- Only the correct held amount is released.
+- The ledger records the release.
+- The payment changes to Refunded only after the release.
+- Repeated release requests cannot produce duplicate credits.
+
+## 3.4 Unknown Payment
+
+Verify that:
+
+- A 10-second live-biller timeout results in Unknown where applicable.
+- The customer is told that the payment is being processed.
+- Funds remain held.
+- Status is re-queried up to three times after 1, 5, and 15 minutes.
+- The same payment reference is reused.
+- No new charge is created through a status re-query.
+- Reconciliation resolves the result only when sufficient evidence exists.
+- An inconclusive result leaves the payment Unknown.
+- No diagram automatically releases Unknown funds.
+
+## 3.5 Fee and Commission Validation
+
+Confirm all diagrams use consistent values:
+
+| Rule | Official Value |
+|---|---|
+| Electricity fee | 2.50 EGP |
+| Water fee | 2.50 EGP |
+| Mobile fee | 1.5%, minimum 1 EGP |
+| Internet fee | 2 EGP up to 200 EGP |
+| Internet above 200 EGP | 4 EGP |
+| Eligible promotion | Zero fee |
+| Agent commission | 40% of service fee |
+
+Verify that:
+- The customer is charged bill amount plus service fee.
+- Only the bill amount is sent to the biller.
+- Commission is credited only after Completed.
+- Commission is recorded only once.
+- No-agent payments generate no commission.
+- Zero-fee transactions generate zero commission.
+
+Do not silently resolve any limit or wallet-funding ambiguity without an approved team decision.
+
+---
+
+# 4. Cross-Diagram Consistency Audit
+
+This is the central objective.
+
+Compare the diagrams against one another.
+
+## 4.1 Use-Case Diagram
+
+Check whether:
+
+- All actual actors exist.
+- The correct responsibilities are assigned to each actor.
+- Customer and Support Employee payment-history responsibilities are distinguished.
+- Agents reuse the ordinary payment workflow.
+- External billers and notification providers are external actors.
+- Internal services are not incorrectly shown as external actors.
+- Bill inquiry is not mandatory for services that do not support it.
+- Callback processing and settlement reconciliation are represented.
+- Completed-payment refunds and failed-payment releases are distinct.
+
+Confirm that the Use-Case Diagram uses native UML use-case notation rather than flowchart approximations.
+
+## 4.2 Domain Class Diagram
+
+Check whether:
+
+- All important business concepts are represented.
+- Responsibilities correspond to the sequence interactions.
+- Payment operations have appropriate domain responsibilities.
+- Wallet and Ledger responsibilities are clear.
+- Fee calculations and commission logic are consistent.
+- Payment states match the state diagram.
+- Revenue-account and ledger concepts agree with the ERD.
+- Relationships and multiplicities are meaningful.
+
+## 4.3 Sequence Diagrams
+
+Check whether:
+
+- The Pay-Bill sequence correctly handles inquiry, payment, holds, callbacks, success, failure, and timeout.
+- The Refund sequence begins from a confirmed Failed state.
+- Both use the same payment reference and hold concepts.
+- Successful resolution always finalizes the original hold.
+- Failed-payment release occurs in exactly one appropriate workflow.
+- Notifications are not duplicated.
+- Duplicate callbacks are ignored.
+- Unknown payment funds remain held.
+
+## 4.4 Payment State Diagram
+
+Verify that every transition is supported by the project brief.
+
+Do not accept a state transition simply because it appears in a sequence diagram.
+
+## 4.5 ERD
+
+Check whether the database can support every important persistent operation.
+
+Specifically:
+
+- Idempotency key uniqueness.
+- Payment reference uniqueness.
+- Duplicate callback prevention.
+- Payment state history.
+- Re-query attempts.
+- Wallet holds.
+- Ledger entries.
+- Available and held balance calculations.
+- Revenue account postings.
+- Agent commission credits.
+- Notification attempts.
+- Refund requests.
+- Audit logs.
+- Settlement files.
+- Reconciliation discrepancies.
+
+Verify that relationships and multiplicities agree with the domain class diagram wherever the same concepts are represented.
+
+Not every domain class needs a table, but every required persistent business concept must be representable.
+
+---
+
+# 5. Mandatory Cross-Diagram Comparison Matrix
+
+Produce the following table:
+
+| Diagram A | Diagram B | Result | Exact Findings |
+|---|---|---|---|
+| Use Case | Domain Class | | |
+| Use Case | Pay-Bill Sequence | | |
+| Use Case | Refund Sequence | | |
+| Use Case | State Diagram | | |
+| Use Case | ERD | | |
+| Domain Class | Pay-Bill Sequence | | |
+| Domain Class | Refund Sequence | | |
+| Domain Class | State Diagram | | |
+| Domain Class | ERD | | |
+| Pay-Bill Sequence | Refund Sequence | | |
+| Pay-Bill Sequence | State Diagram | | |
+| Refund Sequence | State Diagram | | |
+| Pay-Bill Sequence | ERD | | |
+| Refund Sequence | ERD | | |
+| State Diagram | ERD | | |
+
+Use only these result labels:
+
+- Consistent.
+- Minor inconsistency.
+- Conflict.
+- Cannot verify.
+
+Do not mark a pair Consistent without examining the relevant elements in both diagrams.
+
+Identify the exact classes, associations, fields, messages, use cases, or transitions that cause each conflict.
+
+---
+
+# 6. Master Terminology and Data Consistency
+
+Verify consistent naming and meaning for:
+
+- Customer.
+- Agent.
+- Wallet.
+- AvailableBalance.
+- HeldBalance.
+- WalletTransaction.
+- LedgerEntry.
+- Hold.
+- Payment.
+- PaymentReference.
+- IdempotencyRecord.
+- PaymentState.
+- PaymentStateChange.
+- Biller.
+- BillerService.
+- BillInquiry.
+- FeeRule.
+- Promotion.
+- Commission.
+- Notification.
+- NotificationAttempt.
+- BillerCallback.
+- SettlementFile.
+- SettlementRecord.
+- ReconciliationReport / ReconciliationRun.
+- Discrepancy.
+- RefundRequest.
+- AuditRecord.
+
+Create a table showing:
+
+| Concept | Domain Class Name | Database Entity | Sequence Usage | Consistency |
+|---|---|---|---|---|
+
+Different naming conventions are acceptable only when the underlying concept and responsibility remain unambiguous.
+
+---
+
+# 7. Source Code and Syntax Validation
+
+Inspect the actual editable source files.
+
+Do not rely exclusively on rendered diagrams or earlier AI-generated syntax reviews.
+
+## Mermaid
+
+Check:
+- Correct diagram declaration.
+- Valid identifiers and aliases.
+- Correct relationship and arrow syntax.
+- All fragments opened and closed.
+- Correct nesting.
+- Valid participant and class names.
+- Valid multiplicity notation.
+- Valid enumeration declarations.
+- Valid entity references.
+- Valid HTML and line breaks.
+- Problematic punctuation, especially semicolons inside sequence messages and notes.
+
+For Mermaid sequence diagrams, avoid literal semicolons in diagram statements. Prefer commas or full stops.
+
+## PlantUML
+
+Check:
+- Correct `@startuml` and `@enduml`.
+- Valid actor declarations.
+- Correct system boundary.
+- Correct use-case declarations.
+- Valid associations.
+- Correct `<<include>>` and `<<extend>>` relationships.
+
+If an executable renderer or parser is available, use it.
+
+Report the actual validation method used.
+
+Do not claim that any file renders successfully without testing it.
+
+---
+
+# 8. Requirements Traceability
+
+Create a requirements-to-design traceability table for the relevant functional requirements.
+
+At minimum, cover:
+
+- FR-1 to FR-13.
+- FR-14 to FR-28.
+
+Include the major requirements and identify which diagrams support them.
+
+Use a format similar to:
+
+| Requirement | Use Case | Class Diagram | Pay Sequence | Refund Sequence | State Diagram | ERD | Result |
+|---|---|---|---|---|---|---|---|
+
+Mark requirements that are outside the scope of the supplied design artifacts as such.
+
+Do not invent missing coverage merely to mark every row as passed.
+
+---
+
+# 9. Correction Rules
+
+If problems are found:
+
+1. Identify the exact issue.
+2. Explain why it is wrong.
+3. Identify every affected diagram.
+4. Provide the smallest reasonable correction.
+5. Update all affected source files.
+6. Recheck the entire design package after the change.
+
+Do not modify unrelated diagrams unnecessarily.
+
+Preserve all correct existing structures.
+
+Do not resolve a pending business decision without approval.
+
+If an unresolved decision prevents a definitive implementation, clearly mark it as Pending Team Decision and explain its consequences.
+
+Do not introduce new payment states or additional business rules.
+
+---
+
+# 10. Required Final Output
+
+Present the review in this order.
+
+## Part A – Overall Assessment
+
+Choose one:
+
+- Consistent and correct.
+- Mostly correct with minor issues.
+- Requires corrections.
+- Fundamentally inconsistent.
+
+Explain the decision.
+
+## Part B – Individual Diagram Results
+
+Provide a review for each of the six diagrams.
+
+## Part C – Cross-Diagram Consistency Matrix
+
+Provide all 15 comparisons.
+
+## Part D – Financial Correctness Audit
+
+Verify every wallet, hold, settlement, release, fee, commission, and audit invariant.
+
+## Part E – Requirements Traceability
+
+Show which requirements are supported by which diagrams.
+
+## Part F – Corrections Made
+
+List every correction and every updated file.
+
+## Part G – Remaining Issues
+
+Separate:
+- Critical.
+- High.
+- Medium.
+- Low.
+- Pending Team Decisions.
+
+## Part H – Final Source Files
+
+Provide the complete corrected source code for every file that required modification.
+
+Do not omit unchanged files merely to imply that they were edited.
+
+## Part I – Final Verdict
+
+Report:
+
+- Number of diagrams reviewed.
+- Number of critical issues.
+- Number of high-severity issues.
+- Number of medium-severity issues.
+- Number of low-severity issues.
+- Number of unresolved cross-diagram conflicts.
+- Number of pending business decisions.
+- Number of source files successfully syntax-validated.
+- Whether the package is consistent enough for team review.
+
+Count unique underlying issues rather than counting the same defect multiple times merely because it appears in several comparisons.
+
+---
+
+# 11. Strict Final Rules
+
+- The official project brief has priority.
+- Do not trust previous AI-generated corrections without checking them.
+- Do not invent requirements.
+- Do not silently approve team recommendations.
+- Do not introduce additional payment states or invalid transitions.
+- Do not overlook financial correctness.
+- Do not confuse Completed-payment refunds with failed-payment releases.
+- Do not automatically refund Unknown payments.
+- Do not claim source files render successfully without verification.
+- Do not claim the diagrams are approved by the team, university, or teaching assistant.
+
+The ultimate objective is to deliver one coherent PayLink design package in which all six diagrams agree with the official project brief, with one another, and with the same underlying business and financial model.
+
+ # AI Answer Summary
+**Overall result: Mostly correct with minor issues**  
+**Status: Ready for team review, but not yet implementation-approved.**
+
+The six diagrams were reviewed again after the correction pass, using the official PayLink project brief as the primary reference and the team's requirements document as a secondary reference.
+
+### Corrections made
+
+| Diagram | Correction |
+|---|---|
+| Use-case diagram | Converted to Mermaid's native UML use-case notation and clarified fee calculation in the inquiry flow. |
+| Domain class diagram | Clarified revenue-account, ledger, idempotency, callback, notification, reconciliation, and payment-limit concepts and responsibilities. |
+| Pay-Bill sequence | Clarified successful financial settlement, service-fee income, and agent-commission postings. |
+| Failed-payment release sequence | Focused the sequence on releasing the original hold after a definitive `Failed` result. |
+| Payment-state diagram | Preserved the existing eight-state lifecycle; no semantic change was needed. |
+| Database ERD | Added the missing payment-to-limit-configuration relationship and clarified important uniqueness and integrity constraints. |
+
+### Final audit results
+
+| Measure | Result |
+|---|---:|
+| Diagrams reviewed | 6 |
+| Static checks passed | 38 / 38 |
+| Static checks failed | 0 |
+| Remaining critical issues | 0 |
+| Remaining high-severity structural issues | 0 |
+| Medium residual issues | 3 |
+| Low verification caveats | 1 |
+| Direct unresolved cross-diagram conflicts | 0 |
+| Minor cross-diagram gaps | 3 |
+| Pending decisions directly affecting the diagrams | 19 |
+
+The three medium residual issues concern database constraints that still need to be enforced in implementation, the exact scope of support/audit visibility, and ensuring financial postings and payment-state changes are atomic or safely recoverable.
+
+### Important validation limitation
+
+The 38 checks were static source-structure and reference checks. An executable Mermaid parser or renderer was not available during the audit, so these checks do **not** prove that every diagram renders successfully on GitHub.
+
+The use-case diagram uses Mermaid's `usecase-beta` syntax, which requires Mermaid 12 or newer and is still a beta feature. It should be tested in the target GitHub repository before merging.
+
+### Decisions still requiring team approval
+
+The corrected diagrams must not be treated as resolving open business questions. Important examples include:
+
+- **Q-15 / Q-16:** Idempotency-key scope, retention, and behavior when a key is reused with different request data.
+- **Q-24:** TopUpNet's accepted-response timeout and callback waiting period.
+- **Q-27:** Which wallet funds an agent-assisted payment and how customer authorization works.
+- **Q-36 / Q-37:** When settlement-file absence proves non-payment and how discrepancies involving Failed or Refunded payments are handled.
+- **Q-39 / Q-40:** How completed-payment refunds are represented and which amounts or commissions are reversed.
+- **Q-44:** Whether payment limits apply to the bill amount or the total including the service fee.
+
+### Final conclusion
+
+The corrected package is coherent enough to present to the team for review. The diagrams do not need to be restarted. Before implementation approval, the team should settle the financially important open decisions, verify the Mermaid rendering in the target environment, and ensure that the documented database constraints are implemented in the actual database.
+
+A key distinction must remain clear:
+
+- **Failed-payment release:** `Failed` → `Refunded` after the original held funds are released.
+- **Completed-payment refund:** A separate refund-request workflow; it must not introduce a `Completed` → `Refunded` payment-state transition.
