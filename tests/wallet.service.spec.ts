@@ -1,0 +1,467 @@
+import 'reflect-metadata';
+import { ConflictException } from '@nestjs/common';
+import { DataSource, EntityManager, EntityTarget } from 'typeorm';
+import { AuditActor, AuditService } from '../src/audit/audit.service';
+import { AuditLog } from '../src/audit/audit-log.entity';
+import {
+  ClearingAccount,
+  ClearingAccountType,
+} from '../src/wallet/entities/clearing-account.entity';
+import { LedgerEntry } from '../src/wallet/entities/ledger-entry.entity';
+import { PayLinkRevenueAccount } from '../src/wallet/entities/paylink-revenue-account.entity';
+import { Wallet } from '../src/wallet/entities/wallet.entity';
+import {
+  WalletHold,
+  WalletHoldStatus,
+} from '../src/wallet/entities/wallet-hold.entity';
+import { TopUp, TopUpMethod } from '../src/wallet/entities/top-up.entity';
+import { WalletTransaction } from '../src/wallet/entities/wallet-transaction.entity';
+import { LedgerService } from '../src/wallet/ledger.service';
+import { WalletService } from '../src/wallet/wallet.service';
+import { InsufficientFundsException } from '../src/wallet/exceptions/insufficient-funds.exception';
+
+describe('WalletService', () => {
+  let service: WalletService;
+  let dataSource: DataSource;
+  let ledgerService: LedgerService;
+  let wallet: Wallet;
+  let entries: LedgerEntry[];
+  let holds: WalletHold[];
+  let topUps: TopUp[];
+  let transactions: WalletTransaction[];
+  let auditCalls: Array<{ action: string; manager?: EntityManager }>;
+  let transactionManagers: EntityManager[];
+  let payments: Map<string, { funding_wallet_id: string; total_amount: string }>;
+  let refundRequests: Map<
+    string,
+    {
+      credit_wallet_id: string | null;
+      approved_amount: string;
+      request_status: string;
+      credited_at: Date | null;
+    }
+  >;
+  let clearingAccounts: ClearingAccount[];
+  let revenueAccounts: PayLinkRevenueAccount[];
+  let walletLocks: Map<string, Promise<void>>;
+
+  beforeEach(() => {
+    wallet = {
+      walletId: 'wallet-1',
+      ownerUserId: 'customer-1',
+      currencyCode: 'EGP',
+    } as Wallet;
+    entries = [];
+    holds = [];
+    topUps = [];
+    transactions = [];
+    auditCalls = [];
+    transactionManagers = [];
+    payments = new Map([
+      ['payment-1', { funding_wallet_id: wallet.walletId, total_amount: '30.00' }],
+      ['payment-2', { funding_wallet_id: wallet.walletId, total_amount: '30.00' }],
+    ]);
+    refundRequests = new Map([
+      [
+        'refund-request-1',
+        {
+          credit_wallet_id: wallet.walletId,
+          approved_amount: '15.75',
+          request_status: 'APPROVED',
+          credited_at: null,
+        },
+      ],
+    ]);
+    clearingAccounts = [
+      {
+        clearingAccountId: 'top-up-account',
+        accountType: ClearingAccountType.TOP_UP_FUNDING,
+        currencyCode: 'EGP',
+      } as ClearingAccount,
+      {
+        clearingAccountId: 'biller-account',
+        accountType: ClearingAccountType.BILLER_PAYABLE,
+        currencyCode: 'EGP',
+      } as ClearingAccount,
+      {
+        clearingAccountId: 'refund-account',
+        accountType: ClearingAccountType.REFUND_SOURCE,
+        currencyCode: 'EGP',
+      } as ClearingAccount,
+    ];
+    revenueAccounts = [
+      { revenueAccountId: 'revenue-1', currencyCode: 'EGP' } as PayLinkRevenueAccount,
+    ];
+    walletLocks = new Map();
+    ledgerService = new LedgerService({} as DataSource);
+
+    const repositoryFor = (
+      entity: EntityTarget<unknown>,
+      releases: Array<() => void>,
+    ): Record<string, jest.Mock> => {
+      if (entity === Wallet) {
+        return {
+          findOne: jest.fn(async (options) => {
+            const walletId = options.where.walletId as string;
+            if (options.lock?.mode === 'pessimistic_write') {
+              const tail = walletLocks.get(walletId) ?? Promise.resolve();
+              let release!: () => void;
+              const lockPromise = new Promise<void>((resolve) => {
+                release = resolve;
+              });
+              walletLocks.set(
+                walletId,
+                tail.then(() => lockPromise),
+              );
+              await tail;
+              releases.push(release);
+            }
+            return walletId === wallet.walletId ? wallet : null;
+          }),
+        };
+      }
+
+      if (entity === WalletHold) {
+        return {
+          create: jest.fn((value) => value),
+          save: jest.fn(async (hold: WalletHold) => {
+            if (!hold.holdId) {
+              hold.holdId = `hold-${holds.length + 1}`;
+            }
+            const index = holds.findIndex((saved) => saved.holdId === hold.holdId);
+            if (index === -1) {
+              holds.push(hold);
+            } else {
+              holds[index] = hold;
+            }
+            return hold;
+          }),
+          findOne: jest.fn(async (options) =>
+            holds.find((hold) =>
+              Object.entries(options.where as Record<string, unknown>).every(
+                ([key, value]) =>
+                  hold[key as keyof WalletHold] === value,
+              ),
+            ) ?? null,
+          ),
+        };
+      }
+
+      if (entity === TopUp) {
+        return {
+          create: jest.fn((value) => value),
+          save: jest.fn(async (topUp: TopUp) => {
+            topUp.topUpId = `top-up-${topUps.length + 1}`;
+            topUps.push(topUp);
+            return topUp;
+          }),
+          findOne: jest.fn(async (options) =>
+            topUps.find((topUp) => topUp.topUpId === options.where.topUpId) ?? null,
+          ),
+        };
+      }
+
+      if (entity === WalletTransaction) {
+        return {
+          create: jest.fn((value) => value),
+          save: jest.fn(async (transaction: WalletTransaction) => {
+            transaction.walletTransactionId = `transaction-${transactions.length + 1}`;
+            transaction.ledgerEntries = [];
+            transactions.push(transaction);
+            return transaction;
+          }),
+          findOne: jest.fn(async (options) => {
+            const where = options.where as Partial<WalletTransaction>;
+            const found = transactions.find((transaction) =>
+              Object.entries(where).every(
+                ([key, value]) =>
+                  transaction[key as keyof WalletTransaction] === value,
+              ),
+            );
+            if (found && options.relations?.ledgerEntries) {
+              found.ledgerEntries = entries.filter(
+                (entry) =>
+                  entry.walletTransactionId === found.walletTransactionId,
+              );
+            }
+            return found ?? null;
+          }),
+        };
+      }
+
+      if (entity === LedgerEntry) {
+        return {
+          create: jest.fn((value) => value),
+          save: jest.fn(async (savedEntries: LedgerEntry[]) => {
+            entries.push(...savedEntries);
+            const transaction = savedEntries[0]?.walletTransaction;
+            if (transaction) {
+              transaction.ledgerEntries = savedEntries;
+            }
+            return savedEntries;
+          }),
+          find: jest.fn(async (options) =>
+            entries.filter((entry) => entry.walletId === options.where.walletId),
+          ),
+        };
+      }
+
+      if (entity === ClearingAccount) {
+        return {
+          findOne: jest.fn(async (options) =>
+            clearingAccounts.find(
+              (account) =>
+                account.accountType === options.where.accountType &&
+                account.currencyCode === options.where.currencyCode,
+            ) ?? null,
+          ),
+        };
+      }
+
+      if (entity === PayLinkRevenueAccount) {
+        return {
+          find: jest.fn(async (options) =>
+            revenueAccounts.filter(
+              (account) => account.currencyCode === options.where.currencyCode,
+            ),
+          ),
+        };
+      }
+
+      throw new Error('Unexpected repository');
+    };
+
+    const managerFor = (): EntityManager => {
+      const releases: Array<() => void> = [];
+      return {
+        query: jest.fn(async (sql: string, [recordId]: [string]) => {
+          if (sql.includes('FROM "payment"')) {
+            const payment = payments.get(recordId);
+            return payment ? [payment] : [];
+          }
+          if (sql.includes('FROM "refund_request"')) {
+            const request = refundRequests.get(recordId);
+            return request ? [request] : [];
+          }
+          if (sql.includes('UPDATE "refund_request"')) {
+            const request = refundRequests.get(recordId);
+            if (request) {
+              request.credited_at = new Date();
+            }
+            return [];
+          }
+          throw new Error('Unexpected raw query');
+        }),
+        getRepository: (entity: EntityTarget<unknown>) =>
+          repositoryFor(entity, releases),
+        releaseLocks: () => releases.forEach((release) => release()),
+      } as unknown as EntityManager;
+    };
+
+    dataSource = {
+      transaction: jest.fn(async (callback) => {
+        const manager = managerFor() as EntityManager & {
+          releaseLocks: () => void;
+        };
+        transactionManagers.push(manager);
+        try {
+          return await callback(manager);
+        } finally {
+          manager.releaseLocks();
+        }
+      }),
+      getRepository: (entity: EntityTarget<unknown>) =>
+        repositoryFor(entity, []),
+    } as unknown as DataSource;
+    ledgerService = new LedgerService(dataSource);
+    const auditService = {
+      record: jest.fn(
+        async (
+          _actor: AuditActor,
+          action: string,
+          _reason: string,
+          _walletTransactionId: string,
+          manager?: EntityManager,
+        ) => {
+          auditCalls.push({ action, manager });
+          return {} as AuditLog;
+        },
+      ),
+    };
+    service = new WalletService(
+      dataSource,
+      ledgerService,
+      auditService as unknown as AuditService,
+    );
+  });
+
+  const balance = async () => ledgerService.getBalance(wallet.walletId);
+
+  it('tops up a wallet and returns the original result for a duplicate key', async () => {
+    const first = await service.topUp(
+      wallet.walletId,
+      '20.50',
+      'topup-1',
+      TopUpMethod.CARD_SIMULATED,
+    );
+    const duplicate = await service.topUp(
+      wallet.walletId,
+      '20.50',
+      'topup-1',
+      TopUpMethod.CARD_SIMULATED,
+    );
+
+    expect(duplicate.topUpId).toBe(first.topUpId);
+    expect(topUps).toHaveLength(1);
+    expect(transactions).toHaveLength(1);
+    expect(entries).toHaveLength(2);
+    expect((await balance()).available.eq('20.50')).toBe(true);
+    expect(entries.find((entry) => entry.clearingAccountId)?.clearingAccountId)
+      .toBe('top-up-account');
+    expect(auditCalls).toHaveLength(1);
+    expect(auditCalls[0].manager).toBe(transactionManagers[0]);
+  });
+
+  it('holds funds, rejects insufficient funds, then releases the hold', async () => {
+    await service.topUp(wallet.walletId, '50', 'topup-2', TopUpMethod.AGENT_CASH);
+    const hold = await service.hold('payment-1', '30', 'hold-1');
+    const duplicate = await service.hold('payment-1', '30', 'hold-1');
+
+    expect(duplicate.holdId).toBe(hold.holdId);
+    expect(hold.holdStatus).toBe(WalletHoldStatus.ACTIVE);
+    expect((await balance()).available.eq('20')).toBe(true);
+    expect((await balance()).held.eq('30')).toBe(true);
+
+    await expect(
+      service.hold('payment-2', '30', 'hold-2'),
+    ).rejects.toBeInstanceOf(InsufficientFundsException);
+    expect(holds).toHaveLength(1);
+
+    const release = await service.release(hold.holdId, 'release-1');
+    const duplicateRelease = await service.release(hold.holdId, 'release-1');
+    expect(duplicateRelease.walletTransactionId).toBe(
+      release.walletTransactionId,
+    );
+    expect(hold.holdStatus).toBe(WalletHoldStatus.RELEASED);
+    expect((await balance()).available.eq('50')).toBe(true);
+    expect((await balance()).held.isZero()).toBe(true);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'WALLET_TOP_UP',
+      'WALLET_HOLD',
+      'WALLET_HOLD_RELEASE',
+    ]);
+  });
+
+  it('confirms a charge with separate biller and revenue credits', async () => {
+    await service.topUp(wallet.walletId, '50', 'topup-3', TopUpMethod.CARD_SIMULATED);
+    const hold = await service.hold('payment-1', '30', 'hold-3');
+    const charge = await service.confirmCharge(hold.holdId, '2.50', 'charge-1');
+    const duplicate = await service.confirmCharge(
+      hold.holdId,
+      '2.50',
+      'charge-1',
+    );
+
+    expect(duplicate.walletTransactionId).toBe(charge.walletTransactionId);
+    expect(hold.holdStatus).toBe(WalletHoldStatus.FINALIZED);
+    expect((await balance()).available.eq('20')).toBe(true);
+    expect((await balance()).held.isZero()).toBe(true);
+    const chargeEntries = entries.filter(
+      (entry) =>
+        entry.walletTransactionId === charge.walletTransactionId,
+    );
+    expect(
+      chargeEntries.find((entry) => entry.revenueAccountId)?.amount.eq('2.50'),
+    ).toBe(true);
+    expect(
+      chargeEntries
+        .find((entry) => entry.clearingAccountId === 'biller-account')
+        ?.amount.eq('27.50'),
+    ).toBe(true);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'WALLET_TOP_UP',
+      'WALLET_HOLD',
+      'WALLET_CHARGE',
+    ]);
+  });
+
+  it('credits an approved refund from its configured refund-source account', async () => {
+    const refund = await service.refund('refund-request-1', 'refund-1');
+    const duplicate = await service.refund('refund-request-1', 'refund-1');
+
+    expect(duplicate.walletTransactionId).toBe(refund.walletTransactionId);
+    expect(transactions).toHaveLength(1);
+    expect((await balance()).available.eq('15.75')).toBe(true);
+    expect(entries.find((entry) => entry.clearingAccountId)?.clearingAccountId)
+      .toBe('refund-account');
+    expect(auditCalls.map((call) => call.action)).toEqual(['WALLET_REFUND']);
+  });
+
+  it('does not move funds for a refund request that is not approved', async () => {
+    const request = refundRequests.get('refund-request-1');
+    if (request) {
+      request.request_status = 'PENDING';
+    }
+
+    await expect(
+      service.refund('refund-request-1', 'refund-pending'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transactions).toHaveLength(0);
+    expect(entries).toHaveLength(0);
+  });
+
+  it('rejects reusing an operation key for different parameters', async () => {
+    await service.topUp(wallet.walletId, '10', 'same-key', TopUpMethod.CARD_SIMULATED);
+    await expect(
+      service.topUp(wallet.walletId, '11', 'same-key', TopUpMethod.CARD_SIMULATED),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transactions).toHaveLength(1);
+    expect((await balance()).available.eq('10')).toBe(true);
+  });
+
+  it('rejects a top-up replay that changes the method', async () => {
+    await service.topUp(
+      wallet.walletId,
+      '10',
+      'same-method-key',
+      TopUpMethod.CARD_SIMULATED,
+    );
+    await expect(
+      service.topUp(
+        wallet.walletId,
+        '10',
+        'same-method-key',
+        TopUpMethod.AGENT_CASH,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(topUps).toHaveLength(1);
+    expect(transactions).toHaveLength(1);
+  });
+
+  it('serializes concurrent holds and allows only one to spend the same funds', async () => {
+    await service.topUp(
+      wallet.walletId,
+      '50',
+      'topup-concurrent',
+      TopUpMethod.CARD_SIMULATED,
+    );
+    const results = await Promise.allSettled([
+      service.hold('payment-1', '30', 'hold-concurrent-1'),
+      service.hold('payment-2', '30', 'hold-concurrent-2'),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    const rejected = results.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    expect(rejected?.reason).toBeInstanceOf(InsufficientFundsException);
+    expect(holds).toHaveLength(1);
+    expect((await balance()).available.eq('20')).toBe(true);
+    expect((await balance()).held.eq('30')).toBe(true);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'WALLET_TOP_UP',
+      'WALLET_HOLD',
+    ]);
+  });
+});

@@ -1,0 +1,833 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import Decimal from 'decimal.js';
+import { DataSource, EntityManager } from 'typeorm';
+import { AuditActor, AuditService } from '../audit/audit.service';
+import { LedgerService, LedgerPosting } from './ledger.service';
+import {
+  BalanceBucket,
+  LedgerDirection,
+} from './entities/ledger-entry.entity';
+import {
+  ClearingAccount,
+  ClearingAccountType,
+} from './entities/clearing-account.entity';
+import { PayLinkRevenueAccount } from './entities/paylink-revenue-account.entity';
+import { Wallet } from './entities/wallet.entity';
+import {
+  WalletHold,
+  WalletHoldStatus,
+} from './entities/wallet-hold.entity';
+import { WalletTransaction } from './entities/wallet-transaction.entity';
+import { TopUp, TopUpMethod, TopUpStatus } from './entities/top-up.entity';
+import { InsufficientFundsException } from './exceptions/insufficient-funds.exception';
+
+interface PaymentFundingDetails {
+  funding_wallet_id: string;
+  total_amount: string;
+}
+
+interface ApprovedRefundDetails {
+  credit_wallet_id: string | null;
+  approved_amount: string;
+  request_status: string;
+  credited_at: Date | null;
+}
+
+interface IdempotentOperation {
+  operationType: string;
+  amount: Decimal;
+  paymentId?: string | null;
+  holdId?: string | null;
+  topUpId?: string | null;
+  refundRequestId?: string | null;
+  postings: LedgerPosting[];
+}
+
+const SYSTEM_ACTOR: AuditActor = {
+  type: 'SYSTEM',
+  identifier: 'wallet-service',
+};
+
+@Injectable()
+export class WalletService {
+  constructor(
+    @Inject(DataSource) private readonly dataSource: DataSource,
+    private readonly ledgerService: LedgerService,
+    private readonly auditService: AuditService,
+  ) {}
+
+  async topUp(
+    walletId: string,
+    amount: Decimal | string,
+    operationKey: string,
+    method: TopUpMethod,
+  ): Promise<TopUp> {
+    const decimalAmount = this.toPositiveDecimal(amount, 'top-up amount');
+    this.validateOperationKey(operationKey);
+
+    return this.dataSource.transaction(async (manager) => {
+      const wallet = await this.lockWallet(manager, walletId);
+      const fundingAccount = await this.getClearingAccount(
+        manager,
+        ClearingAccountType.TOP_UP_FUNDING,
+        wallet.currencyCode,
+      );
+      const postings = this.topUpPostings(
+        wallet,
+        fundingAccount,
+        decimalAmount,
+      );
+      const existing = await this.findReplay(manager, operationKey, {
+        operationType: 'TOP_UP',
+        amount: decimalAmount,
+        postings,
+      });
+      if (existing) {
+        const topUp = existing.topUpId
+          ? await manager.getRepository(TopUp).findOne({
+              where: { topUpId: existing.topUpId },
+            })
+          : null;
+        if (!topUp || topUp.topUpMethod !== method) {
+          throw new ConflictException(
+            'The operation key was already used for a different top-up',
+          );
+        }
+        return topUp;
+      }
+
+      const topUpRepository = manager.getRepository(TopUp);
+      const topUp = await topUpRepository.save(
+        topUpRepository.create({
+          walletId: wallet.walletId,
+          initiatedByUserId: wallet.ownerUserId,
+          topUpMethod: method,
+          amount: decimalAmount,
+          topUpStatus: TopUpStatus.SUCCEEDED,
+          externalReference: null,
+          completedAt: new Date(),
+        }),
+      );
+      const transaction = await this.ledgerService.postTransaction(
+        {
+          topUpId: topUp.topUpId,
+          operationType: 'TOP_UP',
+          amount: decimalAmount,
+          operationKey,
+          postings,
+        },
+        manager,
+      );
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'WALLET_TOP_UP',
+        `Wallet top-up via ${method}`,
+        transaction.walletTransactionId,
+        manager,
+      );
+      return topUp;
+    });
+  }
+
+  async getBalance(walletId: string): Promise<{ available: Decimal; held: Decimal }> {
+    await this.requireWallet(walletId);
+    return this.ledgerService.getBalance(walletId);
+  }
+
+  async getTransactions(
+    walletId: string,
+    page: number,
+    limit: number,
+  ): Promise<{
+    data: WalletTransaction[];
+    page: number;
+    limit: number;
+    total: number;
+  }> {
+    await this.requireWallet(walletId);
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      throw new BadRequestException('Invalid transaction pagination');
+    }
+
+    const [data, total] = await this.dataSource
+      .getRepository(WalletTransaction)
+      .createQueryBuilder('wallet_transaction')
+      .innerJoin(
+        'wallet_transaction.ledgerEntries',
+        'ledger_entry',
+        'ledger_entry.walletId = :walletId',
+        { walletId },
+      )
+      .orderBy('wallet_transaction.createdAt', 'DESC')
+      .addOrderBy('wallet_transaction.walletTransactionId', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+    return { data, page, limit, total };
+  }
+
+  async hold(
+    paymentId: string,
+    amount: Decimal | string,
+    operationKey: string,
+  ): Promise<WalletHold> {
+    const decimalAmount = this.toPositiveDecimal(amount, 'hold amount');
+    this.validateOperationKey(operationKey);
+
+    return this.dataSource.transaction(async (manager) => {
+      const [payment] = (await manager.query(
+        `SELECT "funding_wallet_id", "total_amount"
+         FROM "payment"
+         WHERE "payment_id" = $1`,
+        [paymentId],
+      )) as PaymentFundingDetails[];
+      if (!payment) {
+        throw new NotFoundException(`Payment ${paymentId} was not found`);
+      }
+      if (!decimalAmount.eq(payment.total_amount)) {
+        throw new ConflictException(
+          'Hold amount must equal the payment total amount',
+        );
+      }
+
+      const wallet = await this.lockWallet(manager, payment.funding_wallet_id);
+      const postings = this.holdPostings(wallet, decimalAmount);
+      const existing = await this.findReplay(manager, operationKey, {
+        operationType: 'HOLD',
+        amount: decimalAmount,
+        paymentId,
+        postings,
+      });
+      if (existing) {
+        const hold = await manager
+          .getRepository(WalletHold)
+          .findOne({ where: { holdId: existing.holdId! } });
+        if (!hold) {
+          throw new ConflictException(
+            'The recorded hold operation has no corresponding wallet hold',
+          );
+        }
+        return hold;
+      }
+
+      const holdRepository = manager.getRepository(WalletHold);
+      if (await holdRepository.findOne({ where: { paymentId } })) {
+        throw new ConflictException('A wallet hold already exists for this payment');
+      }
+
+      // Check and reserve under the same row lock; an earlier check lets concurrent holds spend the same available funds.
+      const balance = await this.ledgerService.getBalance(
+        wallet.walletId,
+        manager,
+      );
+      if (balance.available.lessThan(decimalAmount)) {
+        throw new InsufficientFundsException();
+      }
+
+      const hold = await holdRepository.save(
+        holdRepository.create({
+          paymentId,
+          walletId: wallet.walletId,
+          wallet,
+          amount: decimalAmount,
+          holdStatus: WalletHoldStatus.ACTIVE,
+          finalizedAt: null,
+          releasedAt: null,
+        }),
+      );
+      const transaction = await this.ledgerService.postTransaction(
+        {
+          paymentId,
+          holdId: hold.holdId,
+          operationType: 'HOLD',
+          amount: decimalAmount,
+          operationKey,
+          postings,
+        },
+        manager,
+      );
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'WALLET_HOLD',
+        'Payment funds moved from available to held',
+        transaction.walletTransactionId,
+        manager,
+      );
+      return hold;
+    });
+  }
+
+  async release(
+    holdId: string,
+    operationKey: string,
+  ): Promise<WalletTransaction> {
+    this.validateOperationKey(operationKey);
+
+    return this.dataSource.transaction(async (manager) => {
+      const initialHold = await this.getHold(manager, holdId);
+      const wallet = await this.lockWallet(manager, initialHold.walletId);
+      const hold = await this.getHold(manager, holdId);
+      const postings = this.releasePostings(wallet, hold.amount);
+      const existing = await this.findReplay(manager, operationKey, {
+        operationType: 'RELEASE',
+        amount: hold.amount,
+        holdId,
+        postings,
+      });
+      if (existing) {
+        return existing;
+      }
+      if (hold.holdStatus !== WalletHoldStatus.ACTIVE) {
+        throw new ConflictException('Only an active hold can be released');
+      }
+
+      const balance = await this.ledgerService.getBalance(
+        wallet.walletId,
+        manager,
+      );
+      if (balance.held.lessThan(hold.amount)) {
+        throw new ConflictException('Held balance is less than the hold amount');
+      }
+
+      const transaction = await this.ledgerService.postTransaction(
+        {
+          holdId,
+          operationType: 'RELEASE',
+          amount: hold.amount,
+          operationKey,
+          postings,
+        },
+        manager,
+      );
+      hold.holdStatus = WalletHoldStatus.RELEASED;
+      hold.releasedAt = new Date();
+      await manager.getRepository(WalletHold).save(hold);
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'WALLET_HOLD_RELEASE',
+        'Held payment funds returned to available balance',
+        transaction.walletTransactionId,
+        manager,
+      );
+      return transaction;
+    });
+  }
+
+  async confirmCharge(
+    holdId: string,
+    feeAmount: Decimal | string,
+    operationKey: string,
+  ): Promise<WalletTransaction> {
+    const fee = this.toNonNegativeDecimal(feeAmount, 'fee amount');
+    this.validateOperationKey(operationKey);
+
+    return this.dataSource.transaction(async (manager) => {
+      const initialHold = await this.getHold(manager, holdId);
+      const wallet = await this.lockWallet(manager, initialHold.walletId);
+      const hold = await this.getHold(manager, holdId);
+      if (fee.greaterThan(hold.amount)) {
+        throw new ConflictException('Fee cannot exceed the held payment amount');
+      }
+      const billAmount = hold.amount.minus(fee);
+      const revenueAccount =
+        fee.isPositive()
+          ? await this.getRevenueAccount(manager, wallet.currencyCode)
+          : null;
+      const billerAccount =
+        billAmount.isPositive()
+          ? await this.getClearingAccount(
+              manager,
+              ClearingAccountType.BILLER_PAYABLE,
+              wallet.currencyCode,
+            )
+          : null;
+      const postings = this.confirmChargePostings(
+        wallet,
+        hold.amount,
+        fee,
+        billAmount,
+        revenueAccount,
+        billerAccount,
+      );
+      const existing = await this.findReplay(manager, operationKey, {
+        operationType: 'CONFIRM_CHARGE',
+        amount: hold.amount,
+        holdId,
+        postings,
+      });
+      if (existing) {
+        return existing;
+      }
+      if (hold.holdStatus !== WalletHoldStatus.ACTIVE) {
+        throw new ConflictException('Only an active hold can be charged');
+      }
+
+      const balance = await this.ledgerService.getBalance(
+        wallet.walletId,
+        manager,
+      );
+      if (balance.held.lessThan(hold.amount)) {
+        throw new ConflictException('Held balance is less than the hold amount');
+      }
+
+      const transaction = await this.ledgerService.postTransaction(
+        {
+          holdId,
+          paymentId: hold.paymentId,
+          operationType: 'CONFIRM_CHARGE',
+          amount: hold.amount,
+          operationKey,
+          postings,
+        },
+        manager,
+      );
+      hold.holdStatus = WalletHoldStatus.FINALIZED;
+      hold.finalizedAt = new Date();
+      await manager.getRepository(WalletHold).save(hold);
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'WALLET_CHARGE',
+        'Held payment amount charged; biller payable and fee revenue posted',
+        transaction.walletTransactionId,
+        manager,
+      );
+      return transaction;
+    });
+  }
+
+  async refund(
+    refundRequestId: string,
+    operationKey: string,
+  ): Promise<WalletTransaction> {
+    this.validateOperationKey(operationKey);
+
+    return this.dataSource.transaction(async (manager) => {
+      const [refundRequest] = (await manager.query(
+        `SELECT "credit_wallet_id", "approved_amount", "request_status", "credited_at"
+         FROM "refund_request"
+         WHERE "refund_request_id" = $1
+         FOR UPDATE`,
+        [refundRequestId],
+      )) as ApprovedRefundDetails[];
+      if (!refundRequest) {
+        throw new NotFoundException(
+          `Refund request ${refundRequestId} was not found`,
+        );
+      }
+      if (refundRequest.request_status.toUpperCase() !== 'APPROVED') {
+        throw new ConflictException('Only an approved refund can be credited');
+      }
+      if (!refundRequest.credit_wallet_id) {
+        throw new ConflictException(
+          'Approved refund request has no credit wallet',
+        );
+      }
+      const decimalAmount = this.toPositiveDecimal(
+        refundRequest.approved_amount,
+        'approved refund amount',
+      );
+      const wallet = await this.lockWallet(
+        manager,
+        refundRequest.credit_wallet_id,
+      );
+      const refundSource = await this.getClearingAccount(
+        manager,
+        ClearingAccountType.REFUND_SOURCE,
+        wallet.currencyCode,
+      );
+      const postings = this.refundPostings(wallet, refundSource, decimalAmount);
+      const existing = await this.findReplay(manager, operationKey, {
+        operationType: 'REFUND',
+        amount: decimalAmount,
+        refundRequestId,
+        postings,
+      });
+      if (existing) {
+        return existing;
+      }
+
+      if (refundRequest.credited_at) {
+        const previousRefund = await manager
+          .getRepository(WalletTransaction)
+          .findOne({
+            where: { refundRequestId },
+            relations: { ledgerEntries: true },
+          });
+        if (
+          previousRefund &&
+          previousRefund.amount.eq(decimalAmount) &&
+          this.samePostings(previousRefund.ledgerEntries, postings)
+        ) {
+          return previousRefund;
+        }
+        throw new ConflictException(
+          'Refund request has already been credited',
+        );
+      }
+
+      const transaction = await this.ledgerService.postTransaction(
+        {
+          refundRequestId,
+          operationType: 'REFUND',
+          amount: decimalAmount,
+          operationKey,
+          postings,
+        },
+        manager,
+      );
+      await manager.query(
+        `UPDATE "refund_request"
+         SET "credited_at" = CURRENT_TIMESTAMP
+         WHERE "refund_request_id" = $1 AND "credited_at" IS NULL`,
+        [refundRequestId],
+      );
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'WALLET_REFUND',
+        'Approved refund credited to wallet',
+        transaction.walletTransactionId,
+        manager,
+      );
+      return transaction;
+    });
+  }
+
+  private async requireWallet(walletId: string): Promise<Wallet> {
+    const wallet = await this.dataSource
+      .getRepository(Wallet)
+      .findOne({ where: { walletId } });
+    if (!wallet) {
+      throw new NotFoundException(`Wallet ${walletId} was not found`);
+    }
+    return wallet;
+  }
+
+  private async lockWallet(
+    manager: EntityManager,
+    walletId: string,
+  ): Promise<Wallet> {
+    const wallet = await manager.getRepository(Wallet).findOne({
+      where: { walletId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!wallet) {
+      throw new NotFoundException(`Wallet ${walletId} was not found`);
+    }
+    return wallet;
+  }
+
+  private async getHold(
+    manager: EntityManager,
+    holdId: string,
+  ): Promise<WalletHold> {
+    const hold = await manager
+      .getRepository(WalletHold)
+      .findOne({ where: { holdId } });
+    if (!hold) {
+      throw new NotFoundException(`Wallet hold ${holdId} was not found`);
+    }
+    return hold;
+  }
+
+  private async getClearingAccount(
+    manager: EntityManager,
+    accountType: ClearingAccountType,
+    currencyCode: string,
+  ): Promise<ClearingAccount> {
+    const account = await manager.getRepository(ClearingAccount).findOne({
+      where: { accountType, currencyCode },
+    });
+    if (!account) {
+      throw new NotFoundException(
+        `No ${accountType} clearing account is configured for ${currencyCode}`,
+      );
+    }
+    return account;
+  }
+
+  private async getRevenueAccount(
+    manager: EntityManager,
+    currencyCode: string,
+  ): Promise<PayLinkRevenueAccount> {
+    const accounts = await manager
+      .getRepository(PayLinkRevenueAccount)
+      .find({ where: { currencyCode } });
+    if (accounts.length !== 1) {
+      throw new ConflictException(
+        `Expected exactly one PayLink revenue account for ${currencyCode}`,
+      );
+    }
+    return accounts[0];
+  }
+
+  private async findReplay(
+    manager: EntityManager,
+    operationKey: string,
+    expected: IdempotentOperation,
+  ): Promise<WalletTransaction | null> {
+    const existing = await manager.getRepository(WalletTransaction).findOne({
+      where: { operationKey },
+      relations: { ledgerEntries: true },
+    });
+    if (!existing) {
+      return null;
+    }
+
+    const referencesMatch =
+      (expected.paymentId === undefined ||
+        existing.paymentId === expected.paymentId) &&
+      (expected.holdId === undefined || existing.holdId === expected.holdId) &&
+      (expected.topUpId === undefined || existing.topUpId === expected.topUpId) &&
+      (expected.refundRequestId === undefined ||
+        existing.refundRequestId === expected.refundRequestId);
+    if (
+      existing.operationType !== expected.operationType ||
+      !existing.amount.eq(expected.amount) ||
+      !referencesMatch ||
+      !this.samePostings(existing.ledgerEntries, expected.postings)
+    ) {
+      throw new ConflictException(
+        'The operation key was already used for a different wallet operation',
+      );
+    }
+    return existing;
+  }
+
+  private samePostings(
+    actual: WalletTransaction['ledgerEntries'],
+    expected: LedgerPosting[],
+  ): boolean {
+    type PostingShape = {
+      walletId?: string | null;
+      revenueAccountId?: string | null;
+      clearingAccountId?: string | null;
+      balanceBucket: BalanceBucket;
+      direction: LedgerDirection;
+      amount: Decimal | string;
+      currencyCode: string;
+      description: string;
+    };
+    const normalize = (entries: PostingShape[]) =>
+      entries
+        .map((entry) =>
+          JSON.stringify([
+            entry.walletId ?? null,
+            entry.revenueAccountId ?? null,
+            entry.clearingAccountId ?? null,
+            entry.balanceBucket,
+            entry.direction,
+            new Decimal(entry.amount).toString(),
+            entry.currencyCode,
+            entry.description,
+          ]),
+        )
+        .sort();
+    return (
+      JSON.stringify(normalize(actual)) ===
+      JSON.stringify(normalize(expected))
+    );
+  }
+
+  private topUpPostings(
+    wallet: Wallet,
+    fundingAccount: ClearingAccount,
+    amount: Decimal,
+  ): LedgerPosting[] {
+    return [
+      this.walletPosting(
+        wallet,
+        BalanceBucket.AVAILABLE,
+        LedgerDirection.CREDIT,
+        amount,
+        'Wallet top-up',
+      ),
+      this.clearingPosting(
+        fundingAccount,
+        LedgerDirection.DEBIT,
+        amount,
+        'Top-up funding',
+      ),
+    ];
+  }
+
+  private holdPostings(wallet: Wallet, amount: Decimal): LedgerPosting[] {
+    return [
+      this.walletPosting(
+        wallet,
+        BalanceBucket.AVAILABLE,
+        LedgerDirection.DEBIT,
+        amount,
+        'Payment funds held',
+      ),
+      this.walletPosting(
+        wallet,
+        BalanceBucket.HELD,
+        LedgerDirection.CREDIT,
+        amount,
+        'Payment funds held',
+      ),
+    ];
+  }
+
+  private releasePostings(wallet: Wallet, amount: Decimal): LedgerPosting[] {
+    return [
+      this.walletPosting(
+        wallet,
+        BalanceBucket.HELD,
+        LedgerDirection.DEBIT,
+        amount,
+        'Payment hold released',
+      ),
+      this.walletPosting(
+        wallet,
+        BalanceBucket.AVAILABLE,
+        LedgerDirection.CREDIT,
+        amount,
+        'Payment hold released',
+      ),
+    ];
+  }
+
+  private confirmChargePostings(
+    wallet: Wallet,
+    totalAmount: Decimal,
+    feeAmount: Decimal,
+    billAmount: Decimal,
+    revenueAccount: PayLinkRevenueAccount | null,
+    billerAccount: ClearingAccount | null,
+  ): LedgerPosting[] {
+    const postings = [
+      this.walletPosting(
+        wallet,
+        BalanceBucket.HELD,
+        LedgerDirection.DEBIT,
+        totalAmount,
+        'Payment charge',
+      ),
+    ];
+    if (billAmount.isPositive() && billerAccount) {
+      postings.push(
+        this.clearingPosting(
+          billerAccount,
+          LedgerDirection.CREDIT,
+          billAmount,
+          'Biller payable',
+        ),
+      );
+    }
+    if (feeAmount.isPositive() && revenueAccount) {
+      postings.push({
+        revenueAccountId: revenueAccount.revenueAccountId,
+        balanceBucket: BalanceBucket.AVAILABLE,
+        direction: LedgerDirection.CREDIT,
+        amount: feeAmount,
+        currencyCode: wallet.currencyCode,
+        description: 'PayLink service fee',
+      });
+    }
+    return postings;
+  }
+
+  private refundPostings(
+    wallet: Wallet,
+    refundSource: ClearingAccount,
+    amount: Decimal,
+  ): LedgerPosting[] {
+    return [
+      this.walletPosting(
+        wallet,
+        BalanceBucket.AVAILABLE,
+        LedgerDirection.CREDIT,
+        amount,
+        'Wallet refund',
+      ),
+      this.clearingPosting(
+        refundSource,
+        LedgerDirection.DEBIT,
+        amount,
+        'Refund source',
+      ),
+    ];
+  }
+
+  private walletPosting(
+    wallet: Wallet,
+    balanceBucket: BalanceBucket,
+    direction: LedgerDirection,
+    amount: Decimal,
+    description: string,
+  ): LedgerPosting {
+    return {
+      walletId: wallet.walletId,
+      balanceBucket,
+      direction,
+      amount,
+      currencyCode: wallet.currencyCode,
+      description,
+    };
+  }
+
+  private clearingPosting(
+    account: ClearingAccount,
+    direction: LedgerDirection,
+    amount: Decimal,
+    description: string,
+  ): LedgerPosting {
+    return {
+      clearingAccountId: account.clearingAccountId,
+      balanceBucket: BalanceBucket.AVAILABLE,
+      direction,
+      amount,
+      currencyCode: account.currencyCode,
+      description,
+    };
+  }
+
+  private validateOperationKey(operationKey: string): void {
+    if (!operationKey.trim() || operationKey.length > 255) {
+      throw new BadRequestException(
+        'operation_key must contain between 1 and 255 characters',
+      );
+    }
+  }
+
+  private toPositiveDecimal(value: Decimal | string, label: string): Decimal {
+    const decimal = this.toNonNegativeDecimal(value, label);
+    if (!decimal.isPositive()) {
+      throw new BadRequestException(`${label} must be greater than zero`);
+    }
+    return decimal;
+  }
+
+  private toNonNegativeDecimal(value: Decimal | string, label: string): Decimal {
+    let decimal: Decimal;
+    try {
+      decimal = new Decimal(value);
+    } catch {
+      throw new BadRequestException(`${label} must be a valid decimal amount`);
+    }
+    if (
+      !decimal.isFinite() ||
+      decimal.isNegative() ||
+      decimal.decimalPlaces() > 2 ||
+      decimal.greaterThanOrEqualTo('10000000000000000')
+    ) {
+      throw new BadRequestException(
+        `${label} must be non-negative and fit numeric(18,2)`,
+      );
+    }
+    return decimal;
+  }
+}
