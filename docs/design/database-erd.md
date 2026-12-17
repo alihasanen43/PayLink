@@ -232,17 +232,26 @@ erDiagram
     FEE_RULE {
         uuid fee_rule_id PK
         uuid biller_service_id FK
-        varchar calculation_type
-        decimal fixed_fee
-        decimal percentage_rate
-        decimal minimum_fee
-        decimal tier_threshold
-        decimal fee_at_or_below_threshold
-        decimal fee_above_threshold
+        varchar calculation_type "FIXED, PERCENTAGE, TIERED"
+        decimal fixed_fee "nullable unless FIXED"
+        decimal percentage_rate "nullable unless PERCENTAGE"
+        decimal minimum_fee "nullable"
+        decimal tier_threshold "nullable unless TIERED"
+        decimal fee_at_or_below_threshold "nullable unless TIERED"
+        decimal fee_above_threshold "nullable unless TIERED"
         datetime effective_from
-        datetime effective_to
+        datetime effective_to "nullable"
         boolean is_active
         uuid updated_by_user_id FK "nullable for system configuration"
+    }
+    COMMISSION_RULE {
+        uuid commission_rule_id PK
+        decimal commission_rate "percentage from 0 to 100"
+        datetime effective_from
+        datetime effective_to "nullable"
+        boolean is_active
+        uuid updated_by_user_id FK "nullable for system configuration"
+        datetime created_at
     }
     PROMOTION {
         uuid promotion_id PK
@@ -256,12 +265,13 @@ erDiagram
     COMMISSION {
         uuid commission_id PK
         uuid payment_id FK "unique"
+        uuid commission_rule_id FK
         uuid agent_user_id FK
         uuid agent_wallet_id FK
         decimal service_fee_amount
-        decimal commission_rate
+        decimal commission_rate "applied percentage snapshot"
         decimal commission_amount
-        varchar commission_status
+        varchar commission_status "CREDITED after immediate wallet posting"
         datetime created_at
         datetime credited_at
     }
@@ -403,10 +413,12 @@ erDiagram
     USER_ACCOUNT o|--o{ PAYMENT_LIMIT_CONFIG : updates
     USER_ACCOUNT o|--o{ PAYMENT_RULE_CONFIG : updates
     USER_ACCOUNT o|--o{ FEE_RULE : updates
+    USER_ACCOUNT o|--o{ COMMISSION_RULE : updates
     USER_ACCOUNT o|--o{ PROMOTION : configures
     BILLER_SERVICE ||--o{ FEE_RULE : has_effective_versions
     BILLER ||--o{ PROMOTION : may_run
     PAYMENT ||--o| COMMISSION : may_earn
+    COMMISSION_RULE ||--o{ COMMISSION : snapshots_rate
     USER_ACCOUNT ||--o{ COMMISSION : agent_earns
     WALLET ||--o{ COMMISSION : receives_agent_credit
     USER_ACCOUNT ||--o{ NOTIFICATION : receives

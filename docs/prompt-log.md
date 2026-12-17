@@ -3069,3 +3069,43 @@ A key distinction must remain clear:
 **Outcome:** Added paginated transaction history and CARD_SIMULATED/AGENT_CASH top-ups, an audit service passed the wallet transaction manager, numeric(18,2) and positive-amount constraints, and ordered TypeORM migrations. Added controller and audit tests.
 
 **Risks and rejected patterns:** Do not rely on TypeORM schema synchronization or float amounts; migration preflight rejects values that cannot safely convert to numeric(18,2). Clearing/revenue accounts are seeded only for EGP and must be configured for each additional currency. AGENT_CASH and audit attribution currently lack authenticated agent context; connect them to trusted auth identity before production use.
+
+---
+
+# Entry - T2.1-T2.6 & T2.9 Fee Strategies and Quote
+
+**Prompt summary:** Add DB-configured fixed, percentage, and tiered fee strategies, a type registry, Decimal half-up quote calculation, biller-scoped promotion handling, and a validated Swagger quote endpoint.
+
+**Outcome:** Added strategy classes and a registry keyed by the ERD's `FEE_RULE.calculation_type`, loaded effective fee rules and active promotion windows from `fee_rule`, `biller_service`, and `promotion`, and exposed `GET /fees/quote`.
+
+**Rejected or fixed suggestions and reasons:** Rejected hard-coded fee values because fee policy must be database-configurable. Rejected JavaScript `number` arithmetic because it can introduce binary rounding errors; quote amounts and calculations remain Decimal/string based. Rejected treating the promotion as a separate fee rule because it must wrap the configured strategy and zero its result only for the matching biller's active window. Used `calculation_type` rather than the prompt's `rule_type` because `calculation_type` is the actual ERD column; `PROMOTION` is not a fee calculation strategy.
+
+---
+
+# Entry - T2.7-T2.8 Agent Commission Settlement
+
+**Prompt summary:** Add database-configured agent commission calculation and atomically record, credit, and audit eligible commissions during successful bill-payment settlement.
+
+**Outcome:** Added effective-dated commission rules and per-payment commission snapshots. Successful charge confirmation credits the agent wallet from the held payment amount, nets the commission from PayLink fee revenue, and writes ledger and audit records in the same transaction.
+
+**Rejected or fixed suggestions and reasons:** Rejected a hard-coded commission rate because rates must be operationally configurable and auditable. Rejected deriving rates from previous commission rows because those are payment snapshots, not current rules. Rejected commission settlement for payments without an agent because the ERD marks `agent_user_id` optional. Rejected silently proceeding when an eligible agent has no active rule because that would hide unpaid commissions; the settlement fails and rolls back instead. No rule is seeded, so operations must configure an effective rule before agent-assisted payments can settle; the rule is global because the ERD has no payment-channel commission scope.
+
+---
+
+# Entry - Task 1/2 Audit and Gap Fixes
+
+**Prompt summary:** Audit Task 1 wallet/account/audit and Task 2 fee/commission flows against the ERD, with emphasis on Decimal arithmetic, ledger-derived balances, locking, audit evidence, configuration lookup, and migrations.
+
+**Outcome:** Added the missing biller, service, biller-service, fee-rule, and promotion migration required by the quote service; the migration attaches the ERD fee references to payment and refuses unsafe upgrades or downgrades when payment/configuration records exist. Fee quotes now enforce the database-configured biller-service minimum and maximum amounts. Updated the ERD's fee-rule nullability notes and added regression tests for configured amount bounds and migration safety.
+
+**Rejected or fixed suggestions and reasons:** Rejected hard-coded amount bounds because biller-service limits are database configuration. Rejected assigning arbitrary fee rules to existing payments because that could falsify historical fee snapshots; the migration now stops and requires explicit mapping. Rejected dropping biller/service records during rollback because they are operational configuration and may be valuable even without fee rules. Fee and commission rules remain unseeded so deployments must configure valid effective rules before quoting or agent-assisted settlement.
+
+---
+
+# Entry - Tasks 3 & 4 Testing and CI
+
+**Prompt summary:** Make core-module Jest coverage easy to run and configure CI for Node 22, dependency installation, lint, build, tests, coverage, and the existing Docker smoke test.
+
+**Outcome:** Added `test:cov` targeting accounts, wallet, fees, and audit; updated CI to run only on pushes and pull requests to `main` with `npm ci`, lint, build, serialized tests, and coverage. Added the compiled TypeORM migration command used by Docker Compose, which previously referenced a missing npm script.
+
+**Rejected or fixed suggestions and reasons:** Rejected installing dependencies with a fallback to `npm install` in CI because the lockfile should be authoritative and reproducible; CI now requires `npm ci`. Kept PostgreSQL as the existing Docker smoke-test service rather than making unit tests depend on local database setup. Added no secrets or credentials to the workflow; only existing safe Compose defaults are used.

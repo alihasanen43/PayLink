@@ -2,6 +2,8 @@ import { DataSource } from 'typeorm';
 import { UserAccount } from '../accounts/entities/user-account.entity';
 import { VerificationLevel } from '../accounts/entities/verification-level.entity';
 import { AuditLog } from '../audit/audit-log.entity';
+import { Commission } from '../fees/entities/commission.entity';
+import { CommissionRule } from '../fees/entities/commission-rule.entity';
 import { LedgerEntry } from '../wallet/entities/ledger-entry.entity';
 import { ClearingAccount } from '../wallet/entities/clearing-account.entity';
 import { PayLinkRevenueAccount } from '../wallet/entities/paylink-revenue-account.entity';
@@ -12,6 +14,8 @@ import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity'
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
+import { CreateCommissionTables1797520900000 } from './migrations/1797520900000-create-commission-tables';
+import { CreateFeeConfigurationTables1797521000000 } from './migrations/1797521000000-create-fee-configuration-tables';
 
 const dataSource = new DataSource({
   type: 'postgres',
@@ -28,6 +32,8 @@ const dataSource = new DataSource({
     UserAccount,
     VerificationLevel,
     AuditLog,
+    Commission,
+    CommissionRule,
     Wallet,
     WalletHold,
     WalletTransaction,
@@ -40,6 +46,8 @@ const dataSource = new DataSource({
     CreateWalletDatabaseFoundation1734451100000,
     AddWalletIdempotencyAndClearingAccounts1734451200000,
     AddTopUpAuditAndMoneyPrecision1797520800000,
+    CreateCommissionTables1797520900000,
+    CreateFeeConfigurationTables1797521000000,
   ],
   synchronize: false,
 });

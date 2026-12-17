@@ -1,13 +1,21 @@
 import 'reflect-metadata';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import Decimal from 'decimal.js';
 import { DataSource, EntityManager, EntityTarget } from 'typeorm';
 import { AuditActor, AuditService } from '../src/audit/audit.service';
 import { AuditLog } from '../src/audit/audit-log.entity';
 import {
+  CommissionCalculation,
+  CommissionService,
+} from '../src/fees/commission.service';
+import {
   ClearingAccount,
   ClearingAccountType,
 } from '../src/wallet/entities/clearing-account.entity';
-import { LedgerEntry } from '../src/wallet/entities/ledger-entry.entity';
+import {
+  LedgerEntry,
+  LedgerDirection,
+} from '../src/wallet/entities/ledger-entry.entity';
 import { PayLinkRevenueAccount } from '../src/wallet/entities/paylink-revenue-account.entity';
 import { Wallet } from '../src/wallet/entities/wallet.entity';
 import {
@@ -25,6 +33,7 @@ describe('WalletService', () => {
   let dataSource: DataSource;
   let ledgerService: LedgerService;
   let wallet: Wallet;
+  let additionalWallets: Map<string, Wallet>;
   let entries: LedgerEntry[];
   let holds: WalletHold[];
   let topUps: TopUp[];
@@ -44,6 +53,10 @@ describe('WalletService', () => {
   let clearingAccounts: ClearingAccount[];
   let revenueAccounts: PayLinkRevenueAccount[];
   let walletLocks: Map<string, Promise<void>>;
+  let commissionService: {
+    calculateForPayment: jest.Mock;
+    record: jest.Mock;
+  };
 
   beforeEach(() => {
     wallet = {
@@ -51,6 +64,7 @@ describe('WalletService', () => {
       ownerUserId: 'customer-1',
       currencyCode: 'EGP',
     } as Wallet;
+    additionalWallets = new Map();
     entries = [];
     holds = [];
     topUps = [];
@@ -116,7 +130,9 @@ describe('WalletService', () => {
               await tail;
               releases.push(release);
             }
-            return walletId === wallet.walletId ? wallet : null;
+            return walletId === wallet.walletId
+              ? wallet
+              : additionalWallets.get(walletId) ?? null;
           }),
         };
       }
@@ -288,10 +304,17 @@ describe('WalletService', () => {
         },
       ),
     };
+    commissionService = {
+      calculateForPayment: jest.fn(async () => null),
+      record: jest.fn(async () => ({
+        commissionId: 'commission-1',
+      })),
+    };
     service = new WalletService(
       dataSource,
       ledgerService,
       auditService as unknown as AuditService,
+      commissionService as unknown as CommissionService,
     );
   });
 
@@ -382,6 +405,134 @@ describe('WalletService', () => {
       'WALLET_TOP_UP',
       'WALLET_HOLD',
       'WALLET_CHARGE',
+    ]);
+  });
+
+  it('credits an eligible agent commission with ledger and audit rows atomically', async () => {
+    await service.topUp(
+      wallet.walletId,
+      '50',
+      'topup-agent-commission',
+      TopUpMethod.CARD_SIMULATED,
+    );
+    const hold = await service.hold(
+      'payment-1',
+      '30',
+      'hold-agent-commission',
+    );
+    const agentWallet = {
+      walletId: 'agent-wallet-1',
+      ownerUserId: 'agent-1',
+      currencyCode: 'EGP',
+    } as Wallet;
+    additionalWallets.set(agentWallet.walletId, agentWallet);
+    const calculation: CommissionCalculation = {
+      commissionRuleId: 'commission-rule-1',
+      agentUserId: 'agent-1',
+      agentWalletId: agentWallet.walletId,
+      agentWalletCurrencyCode: 'EGP',
+      serviceFeeAmount: new Decimal('2.50'),
+      commissionRate: new Decimal('20'),
+      commissionAmount: new Decimal('0.50'),
+    };
+    commissionService.calculateForPayment.mockResolvedValue(calculation);
+    commissionService.record.mockResolvedValue({
+      commissionId: 'commission-1',
+      commissionAmount: new Decimal('0.50'),
+    });
+
+    const charge = await service.confirmCharge(
+      hold.holdId,
+      '2.50',
+      'charge-agent-commission',
+    );
+    const duplicate = await service.confirmCharge(
+      hold.holdId,
+      '2.50',
+      'charge-agent-commission',
+    );
+    const chargeEntries = entries.filter(
+      (entry) =>
+        entry.walletTransactionId === charge.walletTransactionId,
+    );
+    const totalDebits = chargeEntries
+      .filter((entry) => entry.direction === LedgerDirection.DEBIT)
+      .reduce((sum, entry) => sum.plus(entry.amount), new Decimal(0));
+    const totalCredits = chargeEntries
+      .filter((entry) => entry.direction === LedgerDirection.CREDIT)
+      .reduce((sum, entry) => sum.plus(entry.amount), new Decimal(0));
+
+    expect(duplicate.walletTransactionId).toBe(charge.walletTransactionId);
+    expect(commissionService.record).toHaveBeenCalledTimes(1);
+    expect(charge.commissionId).toBe('commission-1');
+    expect(chargeEntries).toHaveLength(4);
+    expect(totalDebits.eq('30.00')).toBe(true);
+    expect(totalCredits.eq(totalDebits)).toBe(true);
+    expect(
+      chargeEntries
+        .find((entry) => entry.walletId === agentWallet.walletId)
+        ?.amount.eq('0.50'),
+    ).toBe(true);
+    expect(
+      chargeEntries
+        .find((entry) => entry.revenueAccountId)
+        ?.amount.eq('2.00'),
+    ).toBe(true);
+    expect(
+      (await ledgerService.getBalance(agentWallet.walletId)).available.eq(
+        '0.50',
+      ),
+    ).toBe(true);
+    expect(commissionService.record).toHaveBeenCalledWith(
+      transactionManagers[2],
+      'payment-1',
+      calculation,
+      expect.any(Date),
+    );
+    expect(auditCalls.slice(-2).map((call) => call.action)).toEqual([
+      'WALLET_CHARGE',
+      'AGENT_COMMISSION_CREDIT',
+    ]);
+    expect(
+      auditCalls
+        .slice(-2)
+        .every((call) => call.manager === transactionManagers[2]),
+    ).toBe(true);
+  });
+
+  it('does not charge an agent payment when its commission rule is missing', async () => {
+    await service.topUp(
+      wallet.walletId,
+      '50',
+      'topup-missing-commission-rule',
+      TopUpMethod.CARD_SIMULATED,
+    );
+    const hold = await service.hold(
+      'payment-1',
+      '30',
+      'hold-missing-commission-rule',
+    );
+    commissionService.calculateForPayment.mockRejectedValue(
+      new NotFoundException('No active commission rule'),
+    );
+
+    await expect(
+      service.confirmCharge(
+        hold.holdId,
+        '2.50',
+        'charge-missing-commission-rule',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(hold.holdStatus).toBe(WalletHoldStatus.ACTIVE);
+    expect(
+      transactions.some(
+        (transaction) => transaction.operationType === 'CONFIRM_CHARGE',
+      ),
+    ).toBe(false);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'WALLET_TOP_UP',
+      'WALLET_HOLD',
     ]);
   });
 
