@@ -3041,3 +3041,31 @@ A key distinction must remain clear:
 
 - **Failed-payment release:** `Failed` → `Refunded` after the original held funds are released.
 - **Completed-payment refund:** A separate refund-request workflow; it must not introduce a `Completed` → `Refunded` payment-state transition.
+---
+
+# Entry - T1.1-T1.4 Accounts and Ledger Foundation
+
+**Prompt summary:** Add verification-level and user-account entities, wallet/hold/transaction/ledger entities, env-configured TypeORM, a Decimal-based ledger service, and focused Jest tests.
+
+**Outcome:** Added ERD-named entities, BASIC/VERIFIED levels, CUSTOMER/AGENT roles, atomic balanced ledger postings, and balances computed from ledger entries. Tests include a randomized 50-operation sequence.
+
+**Risks and rejected patterns:** Never store or overwrite a balance, use floating-point money, or call a biller before funds are held. Keep schema synchronization disabled; fees and limits must come from database configuration rather than constants.
+
+---
+
+# Entry - T1.5-T1.8 Wallet Operations and Idempotency
+
+**Prompt summary:** Implement wallet top-up, hold, release, charge confirmation, and refund ledger flows with operation-key idempotency, pessimistic locking, migration, and Jest coverage.
+
+**Outcome:** Added atomic wallet operations, replay validation by operation key, locked/rechecked available funds during holds, and a unique operation-key index migration. Added typed, currency-specific clearing accounts after confirming that the ERD lacked a biller-settlement counter-account; fee income remains posted to the PayLink revenue account. Refunds use the approved request amount and configured refund-source account.
+
+**Risks and rejected patterns:** Apply the migration and configure the required clearing and revenue accounts for each currency before enabling these operations. Never classify top-up funding or biller payable amounts as fee revenue. Only credit approved, uncredited refund requests; refund fee/commission policy remains subject to Q-40.
+---
+
+# Entry - T1.9-T1.12 Wallet API, Migrations, and Audit
+
+**Prompt summary:** Add validated Swagger wallet balance/history/top-up endpoints, top-up records, database migrations, and transactional audit logging for each wallet movement.
+
+**Outcome:** Added paginated transaction history and CARD_SIMULATED/AGENT_CASH top-ups, an audit service passed the wallet transaction manager, numeric(18,2) and positive-amount constraints, and ordered TypeORM migrations. Added controller and audit tests.
+
+**Risks and rejected patterns:** Do not rely on TypeORM schema synchronization or float amounts; migration preflight rejects values that cannot safely convert to numeric(18,2). Clearing/revenue accounts are seeded only for EGP and must be configured for each additional currency. AGENT_CASH and audit attribution currently lack authenticated agent context; connect them to trusted auth identity before production use.
