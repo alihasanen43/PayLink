@@ -1,0 +1,47 @@
+import { DataSource } from 'typeorm';
+import { UserAccount } from '../accounts/entities/user-account.entity';
+import { VerificationLevel } from '../accounts/entities/verification-level.entity';
+import { AuditLog } from '../audit/audit-log.entity';
+import { LedgerEntry } from '../wallet/entities/ledger-entry.entity';
+import { ClearingAccount } from '../wallet/entities/clearing-account.entity';
+import { PayLinkRevenueAccount } from '../wallet/entities/paylink-revenue-account.entity';
+import { TopUp } from '../wallet/entities/top-up.entity';
+import { Wallet } from '../wallet/entities/wallet.entity';
+import { WalletHold } from '../wallet/entities/wallet-hold.entity';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
+import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
+import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
+
+const dataSource = new DataSource({
+  type: 'postgres',
+  ...(process.env.DATABASE_URL
+    ? { url: process.env.DATABASE_URL }
+    : {
+        host: process.env.DB_HOST ?? 'localhost',
+        port: Number(process.env.DB_PORT ?? 5432),
+        username: process.env.DB_USERNAME ?? process.env.POSTGRES_USER ?? 'paylink',
+        password: process.env.DB_PASSWORD ?? process.env.POSTGRES_PASSWORD ?? '',
+        database: process.env.DB_NAME ?? process.env.POSTGRES_DB ?? 'paylink',
+      }),
+  entities: [
+    UserAccount,
+    VerificationLevel,
+    AuditLog,
+    Wallet,
+    WalletHold,
+    WalletTransaction,
+    LedgerEntry,
+    ClearingAccount,
+    PayLinkRevenueAccount,
+    TopUp,
+  ],
+  migrations: [
+    CreateWalletDatabaseFoundation1734451100000,
+    AddWalletIdempotencyAndClearingAccounts1734451200000,
+    AddTopUpAuditAndMoneyPrecision1797520800000,
+  ],
+  synchronize: false,
+});
+
+export default dataSource;
