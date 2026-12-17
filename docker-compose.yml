@@ -1,5 +1,5 @@
-# PayLink - Phase 1: empty app + PostgreSQL.
-# Works on a fresh clone with no .env (defaults below); copy .env.example to .env to override.
+# PayLink - application + PostgreSQL 16.
+# Works on a fresh clone without a .env file; defaults are for local development.
 services:
   db:
     image: postgres:16-alpine
@@ -19,6 +19,7 @@ services:
     build: .
     environment:
       PORT: 3000
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       DATABASE_URL: postgres://${POSTGRES_USER:-paylink}:${POSTGRES_PASSWORD:-paylink_dev_password}@db:5432/${POSTGRES_DB:-paylink}
     ports:
       - "${APP_PORT:-3000}:3000"

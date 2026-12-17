@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { UserAccount } from '../accounts/entities/user-account.entity';
 import { VerificationLevel } from '../accounts/entities/verification-level.entity';
@@ -42,6 +43,8 @@ const dataSource = new DataSource({
     PayLinkRevenueAccount,
     TopUp,
   ],
+  // Keep this explicit list: each committed migration is intentionally
+  // registered here, so the CLI and application use the same migration set.
   migrations: [
     CreateWalletDatabaseFoundation1734451100000,
     AddWalletIdempotencyAndClearingAccounts1734451200000,

@@ -1,17 +1,22 @@
 {
   "name": "paylink",
   "version": "0.1.0",
-  "description": "PayLink - bill payment and digital wallet backend (Phase 1: empty app)",
+  "description": "PayLink - bill-payment and digital-wallet backend",
   "private": true,
   "license": "UNLICENSED",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "lint": "eslint .",
+    "lint": "eslint src tests",
     "test": "jest",
     "test:cov": "jest --coverage",
-    "migration:run": "typeorm migration:run -d dist/database/data-source.js"
+    "migration:run": "npm run build && typeorm migration:run -d dist/database/data-source.js",
+    "migration:run:compiled": "typeorm migration:run -d dist/database/data-source.js",
+    "migration:show": "npm run build && typeorm migration:show -d dist/database/data-source.js",
+    "migration:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",
@@ -40,7 +45,9 @@
   "jest": {
     "preset": "ts-jest",
     "testEnvironment": "node",
-    "roots": ["<rootDir>/tests"],
+    "roots": [
+      "<rootDir>/tests"
+    ],
     "testRegex": ".*\\.spec\\.ts$",
     "collectCoverageFrom": [
       "src/accounts/**/*.ts",
@@ -50,6 +57,9 @@
       "!src/**/*.spec.ts"
     ],
     "coverageDirectory": "coverage",
-    "coverageReporters": ["text", "lcov"]
+    "coverageReporters": [
+      "text",
+      "lcov"
+    ]
   }
 }
