@@ -3099,3 +3099,13 @@ A key distinction must remain clear:
 **Outcome:** Added the missing biller, service, biller-service, fee-rule, and promotion migration required by the quote service; the migration attaches the ERD fee references to payment and refuses unsafe upgrades or downgrades when payment/configuration records exist. Fee quotes now enforce the database-configured biller-service minimum and maximum amounts. Updated the ERD's fee-rule nullability notes and added regression tests for configured amount bounds and migration safety.
 
 **Rejected or fixed suggestions and reasons:** Rejected hard-coded amount bounds because biller-service limits are database configuration. Rejected assigning arbitrary fee rules to existing payments because that could falsify historical fee snapshots; the migration now stops and requires explicit mapping. Rejected dropping biller/service records during rollback because they are operational configuration and may be valuable even without fee rules. Fee and commission rules remain unseeded so deployments must configure valid effective rules before quoting or agent-assisted settlement.
+
+---
+
+# Entry - Tasks 3 & 4 Testing and CI
+
+**Prompt summary:** Make core-module Jest coverage easy to run and configure CI for Node 22, dependency installation, lint, build, tests, coverage, and the existing Docker smoke test.
+
+**Outcome:** Added `test:cov` targeting accounts, wallet, fees, and audit; updated CI to run only on pushes and pull requests to `main` with `npm ci`, lint, build, serialized tests, and coverage. Added the compiled TypeORM migration command used by Docker Compose, which previously referenced a missing npm script.
+
+**Rejected or fixed suggestions and reasons:** Rejected installing dependencies with a fallback to `npm install` in CI because the lockfile should be authoritative and reproducible; CI now requires `npm ci`. Kept PostgreSQL as the existing Docker smoke-test service rather than making unit tests depend on local database setup. Added no secrets or credentials to the workflow; only existing safe Compose defaults are used.
