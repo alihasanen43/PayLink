@@ -8,6 +8,7 @@ import {
 import Decimal from 'decimal.js';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditActor, AuditService } from '../audit/audit.service';
+import { CommissionService } from '../fees/commission.service';
 import { LedgerService, LedgerPosting } from './ledger.service';
 import {
   BalanceBucket,
@@ -60,6 +61,7 @@ export class WalletService {
     @Inject(DataSource) private readonly dataSource: DataSource,
     private readonly ledgerService: LedgerService,
     private readonly auditService: AuditService,
+    private readonly commissionService: CommissionService,
   ) {}
 
   async topUp(
@@ -335,14 +337,63 @@ export class WalletService {
 
     return this.dataSource.transaction(async (manager) => {
       const initialHold = await this.getHold(manager, holdId);
-      const wallet = await this.lockWallet(manager, initialHold.walletId);
+      if (fee.greaterThan(initialHold.amount)) {
+        throw new ConflictException('Fee cannot exceed the held payment amount');
+      }
+      const replay = await this.findChargeReplay(
+        manager,
+        operationKey,
+        initialHold,
+        fee,
+      );
+      if (replay) {
+        return replay;
+      }
+
+      const settledAt = new Date();
+      const commissionCalculation =
+        await this.commissionService.calculateForPayment(
+          initialHold.paymentId,
+          fee,
+          settledAt,
+          manager,
+        );
+      const walletIds = [
+        initialHold.walletId,
+        ...(commissionCalculation
+          ? [commissionCalculation.agentWalletId]
+          : []),
+      ];
+      const lockedWallets = await this.lockWallets(manager, walletIds);
+      const wallet = lockedWallets.get(initialHold.walletId);
+      if (!wallet) {
+        throw new NotFoundException(
+          `Wallet ${initialHold.walletId} was not found`,
+        );
+      }
+      const agentWallet = commissionCalculation
+        ? lockedWallets.get(commissionCalculation.agentWalletId) ?? null
+        : null;
+      if (
+        commissionCalculation &&
+        (!agentWallet ||
+          agentWallet.currencyCode !== wallet.currencyCode ||
+          commissionCalculation.agentWalletCurrencyCode !== wallet.currencyCode)
+      ) {
+        throw new ConflictException(
+          'The payment and agent wallets must use the same currency',
+        );
+      }
+
       const hold = await this.getHold(manager, holdId);
       if (fee.greaterThan(hold.amount)) {
         throw new ConflictException('Fee cannot exceed the held payment amount');
       }
       const billAmount = hold.amount.minus(fee);
+      const commissionAmount =
+        commissionCalculation?.commissionAmount ?? new Decimal(0);
       const revenueAccount =
-        fee.isPositive()
+        fee.minus(commissionAmount).isPositive()
           ? await this.getRevenueAccount(manager, wallet.currencyCode)
           : null;
       const billerAccount =
@@ -360,13 +411,15 @@ export class WalletService {
         billAmount,
         revenueAccount,
         billerAccount,
+        commissionAmount,
+        agentWallet,
       );
-      const existing = await this.findReplay(manager, operationKey, {
-        operationType: 'CONFIRM_CHARGE',
-        amount: hold.amount,
-        holdId,
-        postings,
-      });
+      const existing = await this.findChargeReplay(
+        manager,
+        operationKey,
+        hold,
+        fee,
+      );
       if (existing) {
         return existing;
       }
@@ -382,10 +435,19 @@ export class WalletService {
         throw new ConflictException('Held balance is less than the hold amount');
       }
 
+      const commission = commissionCalculation
+        ? await this.commissionService.record(
+            manager,
+            hold.paymentId,
+            commissionCalculation,
+            settledAt,
+          )
+        : null;
       const transaction = await this.ledgerService.postTransaction(
         {
           holdId,
           paymentId: hold.paymentId,
+          commissionId: commission?.commissionId ?? null,
           operationType: 'CONFIRM_CHARGE',
           amount: hold.amount,
           operationKey,
@@ -399,10 +461,21 @@ export class WalletService {
       await this.auditService.record(
         SYSTEM_ACTOR,
         'WALLET_CHARGE',
-        'Held payment amount charged; biller payable and fee revenue posted',
+        commission
+          ? 'Held payment charged; biller payable, agent commission, and net fee revenue posted'
+          : 'Held payment amount charged; biller payable and fee revenue posted',
         transaction.walletTransactionId,
         manager,
       );
+      if (commission) {
+        await this.auditService.record(
+          SYSTEM_ACTOR,
+          'AGENT_COMMISSION_CREDIT',
+          `Agent commission of ${commission.commissionAmount.toFixed(2)} ${wallet.currencyCode} credited`,
+          transaction.walletTransactionId,
+          manager,
+        );
+      }
       return transaction;
     });
   }
@@ -526,6 +599,54 @@ export class WalletService {
       throw new NotFoundException(`Wallet ${walletId} was not found`);
     }
     return wallet;
+  }
+
+  private async lockWallets(
+    manager: EntityManager,
+    walletIds: string[],
+  ): Promise<Map<string, Wallet>> {
+    const wallets = new Map<string, Wallet>();
+    for (const walletId of [...new Set(walletIds)].sort()) {
+      wallets.set(walletId, await this.lockWallet(manager, walletId));
+    }
+    return wallets;
+  }
+
+  private async findChargeReplay(
+    manager: EntityManager,
+    operationKey: string,
+    hold: WalletHold,
+    feeAmount: Decimal,
+  ): Promise<WalletTransaction | null> {
+    const existing = await manager
+      .getRepository(WalletTransaction)
+      .findOne({
+        where: { operationKey },
+        relations: { ledgerEntries: true },
+      });
+    if (!existing) {
+      return null;
+    }
+
+    const billerCredits = existing.ledgerEntries
+      .filter(
+        (entry) =>
+          entry.clearingAccountId !== null &&
+          entry.direction === LedgerDirection.CREDIT,
+      )
+      .reduce((total, entry) => total.plus(entry.amount), new Decimal(0));
+    if (
+      existing.operationType !== 'CONFIRM_CHARGE' ||
+      existing.paymentId !== hold.paymentId ||
+      existing.holdId !== hold.holdId ||
+      !existing.amount.eq(hold.amount) ||
+      !billerCredits.eq(hold.amount.minus(feeAmount))
+    ) {
+      throw new ConflictException(
+        'The operation key was already used for a different wallet operation',
+      );
+    }
+    return existing;
   }
 
   private async getHold(
@@ -707,6 +828,8 @@ export class WalletService {
     billAmount: Decimal,
     revenueAccount: PayLinkRevenueAccount | null,
     billerAccount: ClearingAccount | null,
+    commissionAmount: Decimal,
+    agentWallet: Wallet | null,
   ): LedgerPosting[] {
     const postings = [
       this.walletPosting(
@@ -727,15 +850,27 @@ export class WalletService {
         ),
       );
     }
-    if (feeAmount.isPositive() && revenueAccount) {
+    const platformFee = feeAmount.minus(commissionAmount);
+    if (platformFee.isPositive() && revenueAccount) {
       postings.push({
         revenueAccountId: revenueAccount.revenueAccountId,
         balanceBucket: BalanceBucket.AVAILABLE,
         direction: LedgerDirection.CREDIT,
-        amount: feeAmount,
+        amount: platformFee,
         currencyCode: wallet.currencyCode,
-        description: 'PayLink service fee',
+        description: 'PayLink net service-fee revenue',
       });
+    }
+    if (commissionAmount.isPositive() && agentWallet) {
+      postings.push(
+        this.walletPosting(
+          agentWallet,
+          BalanceBucket.AVAILABLE,
+          LedgerDirection.CREDIT,
+          commissionAmount,
+          'Agent commission',
+        ),
+      );
     }
     return postings;
   }
