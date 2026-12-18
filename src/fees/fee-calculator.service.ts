@@ -89,8 +89,7 @@ export class FeeCalculatorService {
     }
     if (
       nextRuleRow &&
-      new Date(nextRuleRow.effectiveFrom).getTime() ===
-        new Date(ruleRow.effectiveFrom).getTime()
+      effectiveFromsMatch(ruleRow.effectiveFrom, nextRuleRow.effectiveFrom)
     ) {
       throw new InternalServerErrorException(
         'Multiple active fee rules have the same latest effective_from',
@@ -189,4 +188,11 @@ export class FeeCalculatorService {
       isActive: row.isActive,
     };
   }
+}
+
+function effectiveFromsMatch(
+  first: Date | string,
+  second: Date | string,
+): boolean {
+  return new Date(first).getTime() === new Date(second).getTime();
 }
