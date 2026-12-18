@@ -12,6 +12,7 @@ import { TopUp } from '../wallet/entities/top-up.entity';
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletHold } from '../wallet/entities/wallet-hold.entity';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import { Biller } from '../biller-catalog/entities/biller.entity';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
@@ -33,6 +34,7 @@ const dataSource = new DataSource({
     UserAccount,
     VerificationLevel,
     AuditLog,
+    Biller,
     Commission,
     CommissionRule,
     Wallet,
