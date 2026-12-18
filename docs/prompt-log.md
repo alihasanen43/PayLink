@@ -1,10 +1,45 @@
 # PayLink – AI Prompt Log
 
----
+## AI-use and prompt-log instructions
 
-# Entry 1 – Requirement Analysis
+- Use AI throughout the project where useful, including requirements, diagrams, code, tests, refactoring, pipeline files and Architecture Decision Records (ADRs). The team is assessed on its judgement of AI output, not simply on using AI.
+- Write structured prompts that explain the role, project context, constraints, expected output format and examples where useful.
+- Record the actual prompt, a brief summary of the answer, and an honest verdict: **Accepted**, **Fixed**, or **Rejected**, with a reason. Keep examples where an initial AI answer was wrong and the prompt was improved.
+- Do not fabricate dates, conversations, AI mistakes, rejected suggestions or implementation results. The metadata fields below are marked for completion because the original file did not record the actual date, author or tool/model for each interaction.
+- Understand every line of code committed. When AI wrote more than half of a change, name the AI tool in the commit message.
+- Have another teammate review every pull request. Run and test AI-generated code before trusting it.
+- Never paste passwords, real personal data or another team’s code into an AI tool.
+- Do not copy another team’s work. Every teammate must be able to explain their own code and design decisions during the individual discussion.
 
-## Prompt 1 – Requirement Analysis
+## Prompt log
+
+The **Prompt** column links to the complete prompt text recorded below. Answer summaries are concise; the original prompt text is retained. Complete missing metadata and confirm each verdict using the actual interaction history and team review.
+
+| Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict (accepted, fixed, rejected) and why |
+|---|---|---|---|---|---|---|
+| To be filled in | Fathi | Requirements | To be filled in | [Prompt 1 – Requirement Analysis](#prompt-1--requirement-analysis) | AI drafted the PayLink problem summary, stakeholder analysis and FR-1 to FR-13 user stories with acceptance criteria. It also organized priorities and open questions for team review. | Pending student evaluation. The original log does not record whether the requirements output was accepted, modified or rejected. |
+| Nov-24 | Youssef | Design | ChatGPT | [Prompt 2 – Pay a Bill Sequence Diagram](#prompt-2--pay-a-bill-sequence-diagram) + [corrected prompt](#prompt-21--pay-a-bill-mermaid-syntax-correction) | AI outlined the bill inquiry, fee calculation, idempotency, fraud checks, wallet hold and biller-response scenarios. The saved log shows an “Invalid or unsupported diagram” placeholder, so the generated Mermaid source needs checking. | 	Fixed – The initial answer contained Mermaid syntax problems. A follow-up prompt was provided, and the corrected version was reviewed. |
+| Nov-24 | Youssef | Design | ChatGPT | [Prompt 3 – Refund a Failed Payment Sequence Diagram](#prompt-3--refund-a-failed-payment-sequence-diagram) + [corrected prompt](#prompt-31--refund-sequence-mermaid-syntax-correction) | AI described the failed-payment flow: move SentToBiller to Failed, release held funds, record the ledger movement and then transition to Refunded. It also distinguished Unknown payments, which must retain their hold. A follow-up prompt asked AI to check the Mermaid source for syntax errors, especially semicolons. AI identified five semicolons and recommended replacing them, but did not run a Mermaid renderer. | Fixed – The initial answer contained Mermaid syntax problems. A follow-up prompt was provided, and the corrected version was reviewed. |
+| Nov-24 | Youssef | Design | ChatGPT | [Prompt 4 – Payment State Diagram and Lifecycle](#prompt-4--payment-state-diagram-and-lifecycle) | AI listed the eight official payment states and nine permitted transitions, and highlighted the distinction between failed-payment releases and FR-27 completed-payment refunds. The log does not include the full Mermaid source. | Reviewed and accepted
+| Nov-24 | Youssef | Design | ChatGPT | [Prompt 5 – Database Entity Relationship Diagram (ERD)](#prompt-5--database-entity-relationship-diagram-erd) | AI proposed a 33-table ERD intended to cover FR-1 to FR-28, including wallets, ledger, billers, payments, fees, notifications, audit and reconciliation. Static checks were reported, but no Mermaid rendering test was performed. |  Reviewed and accepted |
+| To be filled in | Ali | DevOps foundation (Phase 1) | To be filled in | [Prompt 6 – DevOps Repository Foundation](#prompt-6--devops-repository-foundation) | The recorded answer says AI created a ZIP containing repository folders and documentation templates, then asked the team to confirm the framework and workflow decisions. The log does not record test or CI verification results. | Pending student evaluation. Inspect the ZIP and verify the repository setup before treating the work as complete. |
+| Nov-26 | Youssef | Design review | ChatGPT | [Prompt 7 – Business-Rule Ambiguity Resolution and Design Decision Register](#prompt-7--business-rule-ambiguity-resolution-and-design-decision-register) | The saved answer summary reports an initial review of six diagrams with 18 issues: one critical, seven high, eight medium and two low. It lists diagram and financial-consistency problems, but does not clearly show the requested decision register. | verified, accepted |
+| Nov-27 | Youssef | Final design review | ChatGPT | [Prompt 8 – Final UML Design Package Validation and Cross-Diagram Audit](#prompt-8--final-uml-design-package-validation-and-cross-diagram-audit) | AI reported 38 static checks passed, no remaining critical or high-severity structural issues, three medium residual issues and 19 pending team decisions. It explicitly noted that Mermaid rendering was not verified. | reviewed, accepted |
+| To be filled in | Ali | Implementation – T1.1–T1.4 | To be filled in | [T1.1–T1.4 Accounts and Ledger Foundation](#t11-to-t14-accounts-and-ledger-foundation) | Added ERD-named entities, BASIC/VERIFIED levels, CUSTOMER/AGENT roles, atomic balanced ledger postings, and balances computed from ledger entries. The source says tests included a randomized 50-operation sequence. | To be filled in — the source records an outcome and risks, but no explicit team verdict or supporting commit/test evidence. |
+| To be filled in | Ali | Implementation – T1.5–T1.8 | To be filled in | [T1.5–T1.8 Wallet Operations and Idempotency](#t15-to-t18-wallet-operations-and-idempotency) | Added atomic wallet operations, replay validation by operation key, locked/rechecked available funds during holds, and a unique operation-key index migration. Added typed, currency-specific clearing accounts; refunds use the approved request amount and configured refund-source account. | To be filled in — confirm migrations, tests, account configuration, and the referenced refund approval behavior before assigning a verdict. |
+| To be filled in | Ali | Implementation – T1.9–T1.12 | To be filled in | [T1.9–T1.12 Wallet API, Migrations, and Audit](#t19-to-t112-wallet-api-migrations-and-audit) | Added paginated transaction history, CARD_SIMULATED/AGENT_CASH top-ups, transactional audit logging, numeric(18,2) and positive-amount constraints, ordered TypeORM migrations, and controller/audit tests. | To be filled in — the source records the changes but does not record an explicit team verdict. |
+| To be filled in | Ali | Implementation – T2.1–T2.6 and T2.9 | To be filled in | [T2.1–T2.6 and T2.9 Fee Strategies and Quote](#t21-to-t26-and-t29-fee-strategies-and-quote) | Added database-configured fixed, percentage, and tiered fee strategies, a registry using the ERD's `FEE_RULE.calculation_type`, Decimal half-up quote calculation, biller-scoped promotion handling, and `GET /fees/quote`. | To be filled in — confirm the implementation and tests against the actual fee configuration and quote behavior before assigning a verdict. |
+| To be filled in | Ali | Implementation – T2.7–T2.8 | To be filled in | [T2.7–T2.8 Agent Commission Settlement](#t27-to-t28-agent-commission-settlement) | Added effective-dated commission rules and per-payment commission snapshots. Successful charge confirmation credits the agent wallet from the held payment amount, nets commission from PayLink fee revenue, and writes ledger and audit records in the same transaction. | To be filled in — the source says no commission rule is seeded and an effective rule must be configured before agent-assisted settlement. Verify this and the stated rollback behavior. |
+| To be filled in | Ali | Implementation – Task 1/2 Audit and Gap Fixes | To be filled in | [Task 1 and 2 Audit and Gap Fixes](#task-1-and-2-audit-and-gap-fixes) | Added the biller, service, biller-service, fee-rule, and promotion migration needed by the quote service; attached fee references to payment; added configured amount-bound checks and migration-safety regression tests. | To be filled in — confirm the migration, safety checks, amount-bound tests, and configuration requirements in the repository before assigning a verdict. |
+| To be filled in | Ali | Implementation – Tasks 3 and 4 Testing and CI | To be filled in | [Tasks 3 and 4 Testing and CI](#tasks-3-and-4-testing-and-ci) | Added `test:cov` for accounts, wallet, fees, and audit; updated CI for Node 22, `npm ci`, lint, build, serialized tests, and coverage; added the compiled TypeORM migration command used by Docker Compose. | To be filled in — run or inspect the actual CI workflow and Docker Compose migration command before treating the reported result as verified. |
+| Dec-17 | Youssef | Implementation – Biller Catalog | ChatGPT  | [Prompt 9 – Biller Catalog Implementation](#prompt-9--biller-catalog-implementation) + [correction prompt](#prompt-91--biller-catalog-test-and-api-corrections) | Implemented the Biller Catalog around `Biller`, `Service`, `BillerService`, and `ServiceInputField`, including amount-range validation, TypeORM persistence, DTOs, management operations, REST endpoints, and OpenAPI documentation. Tests exposed missing management behavior, including `disableBiller`, which was then added and retested. | **Fixed** – Follow-up test and controller corrections were needed. Do not count the earlier empty test-file commit as genuine failing-test-first evidence. The recorded later checkpoint was 24 suites and 161 tests passing; rerun before submission if the branch has changed. |
+| Dec-17 | Youssef | Implementation – Biller Integration Architecture | ChatGPT  | [Prompt 10 – Common Biller Integration Architecture and Provider Adapters](#prompt-10--common-biller-integration-architecture-and-provider-adapters) + [contract-correction prompt](#prompt-101--provider-contract-assumptions-and-aquaco-response-handling) | Added the common client contract, shared HTTP and error handling, normalized DTOs, provider adapters and services, a factory, and a NestJS integration module for ElectroCo, AquaCo, and TopUpNet. The adapter layer normalizes provider responses, while the actual payment-state and wallet-hold behavior remains the responsibility of Payment Processing. | **Fixed** – Provider-specific field names and signing details were clarified as project-owned mock-contract details, not official details specified by the brief. TopUpNet callback normalization exists, but the PayLink callback receiver, persistence, and duplicate-callback protection remain incomplete. |
+| Dec-17 | Youssef | Implementation – Biller Mocks, ElectroCo API v2, and Verification | ChatGPT  | [Prompt 11 – Mock Biller Environment, ElectroCo API v2, and Contract Verification](#prompt-11--mock-biller-environment-electroco-api-v2-and-contract-verification) + [verification correction prompt](#prompt-111--verification-report-and-scope-corrections) | Added Docker mock servers and a Compose overlay for ElectroCo, AquaCo, and TopUpNet, plus a contract smoke-test script and integration documentation. Reported smoke tests passed for ElectroCo v2 signing and piaster conversion, AquaCo XML and overpayment handling, TopUpNet accepted-response normalization, and the ElectroCo timeout fixture. | **Fixed** – The v2 and mock-contract behavior was verified against the project-owned mocks. The exact Git change list still requires the actual `git show`/`git diff` output. The adapter timeout test does not prove that Payment Processing has implemented the `Unknown` state or retained wallet hold. |
+## Complete prompts
+
+The prompt text below is retained from the supplied log. Follow-up syntax-review prompts are recorded as separate interactions so the original prompt and the correction prompt are both visible in the log.
+
+### Prompt 1 – Requirement Analysis
 
 Act as a Senior Business Analyst and Requirements Engineer with experience in financial systems, digital wallets, and payment platforms.
 
@@ -168,13 +203,7 @@ Before presenting your result, verify:
 
 At the end, provide a checklist showing whether each condition passed or needs review.
 
-**AI Answer:**
-
----
-
-# Entry 2 – Pay a Bill Sequence Diagram
-
-## Prompt 2 – Pay a Bill Sequence Diagram
+### Prompt 2 – Pay a Bill Sequence Diagram
 
 Act as a Senior Software Architect and UML Designer with experience in financial systems, digital wallets, payment processing, and software engineering documentation.
 
@@ -408,208 +437,11 @@ Generate the diagram, review your own Mermaid code, correct any syntax or logica
 
 Do not claim that the diagram has been officially approved by the team.
 
-**AI Answer:**
-
-The official brief confirms the exact payment lifecycle:
-
-`Initiated → FundsHeld → SentToBiller → Completed / Failed / Unknown`
-
-It also permits `Initiated → Rejected`, `Unknown → Completed`, `Unknown → Failed`, and `Failed → Refunded`. `Completed`, `Rejected`, and `Refunded` are final states. In particular, an `Unknown` payment must retain its hold until the biller’s result is known. I’ll preserve these transitions rather than introduce any additional states.&#x20;
-
-The fee rules are also explicit: electricity and water cost 2.50 EGP; mobile top-up costs 1.5% with a 1 EGP minimum; internet costs 2 EGP up to 200 EGP and 4 EGP above 200 EGP; an eligible promotion makes the fee zero.&#x20;
-
-### 1. Sequence diagram overview
-
-The diagram uses all nine requested participants, with **PayLink as the API/system boundary** and **Payment Processor as the internal payment orchestration component**.
-
-It covers five major stages:
-
-1. Bill inquiry and service-fee calculation.
-2. Idempotency, fraud validation, and wallet reservation.
-3. Payment submission to the external biller.
-4. Successful, refused, and timed-out biller responses.
-5. Resolution of Unknown payments through callbacks, status re-queries, and reconciliation.
-
-An important financial distinction is maintained throughout:
-
-- **Bill amount:** The amount sent to the external biller.
-- **Service fee:** PayLink's income from the transaction.
-- **Total payment amount:** Bill amount + service fee, which is reserved from the customer's wallet.
-
-### 2. Complete Mermaid source code
-
-The file is ready to place inside your repository at:
-
-`/docs/design/pay-a-bill-sequence.mmd`
-
-**Complete source:**
-
-Invalid or unsupported diagram
-
-### 3. Important interactions and alternative scenarios
-
-#### A. Idempotency
-
-The idempotency check happens before payment creation.
-
-Existing key
-
-&#x20;PayLink returns the original result.
-
-New key
-
-&#x20;PayLink creates a new payment and continues processing.
-
-The check is atomic so simultaneous submissions using the same key cannot create multiple charges.
-
-#### B. Wallet and ledger
-
-The wallet reservation occurs before contacting the biller.
-
-For example, suppose:
-
-| Description | Amount |
-|---|---:|
-| Electricity bill | 350.00 EGP |
-| Service fee | 2.50 EGP |
-| Total held | 352.50 EGP |
-
-The reservation produces:
-
-- Available balance: decreases by 352.50 EGP.
-- Held balance: increases by 352.50 EGP.
-- Ledger: records the reservation.
-
-Only after the biller confirms success does the system finalize the held amount and record its corresponding settlement entries.
-
-#### C. Three biller outcomes
-
-| Biller outcome | Payment transition | Financial handling |
-|---|---|---|
-| Success | SentToBiller → Completed | Finalize held amount and record income |
-| Refusal | SentToBiller → Failed | Release handled in separate sequence |
-| Timeout | SentToBiller → Unknown | Keep funds held and re-query |
-
-The Unknown branch additionally supports a late asynchronous callback, which is relevant to TopUpNet.
-
-#### D. Timeout and reconciliation
-
-The Payment Processor checks the original payment reference up to three times, following the prescribed schedule.
-
-If all attempts fail to establish a definitive result, PayLink checks the nightly settlement information.
-
-- Confirmed payment: `Unknown → Completed`.
-- Confirmed non-payment: `Unknown → Failed`.
-- Inconclusive reconciliation: remains `Unknown`, with funds held.
-
-The diagram deliberately does not perform the refund/release operation.
-
-### 4. Assumptions and ambiguities requiring team review
-
-I identified several points that should be discussed before implementation.
-
-| Topic | Assumption or unresolved detail |
-|---|---|
-| Authentication | Customer is already authenticated before starting the inquiry. |
-| Single-payment limits | Confirm whether 5–10,000 EGP applies to the bill amount or the total including fees. |
-| Daily limits | Confirm which payment states count toward the daily limit. |
-| Idempotency | Key uniqueness scope, retention period, and reuse with different request data need definition. |
-| Timeout retries | Confirm whether 1, 5, and 15 minutes are measured from the initial timeout or from successive attempts. |
-| Status re-query | The diagram assumes a status inquiry using the original payment reference, not resubmission of the charge. Confirm this against each biller's contract. |
-| Ledger | The exact debit, credit, hold, settlement, and fee-income journal entries need agreement. |
-| NetCo | The optional internet biller uses daily batch CSV processing and does not support live inquiry. That integration needs its own batch workflow. |
-| Notifications | SMS/email failures have three retries. The brief does not explicitly define an equivalent push-notification retry policy. |
-| Reconciliation | The procedure for escalating payments that remain Unknown even after reconciliation needs definition. |
-
-These are consistent with the unresolved questions already documented in your team's requirements document.&#x20;
-
-### Final quality check
-
-**Diagram review**
-
-Passed structural checks
-
-All nine required participants included
-
-Bill inquiry and fee calculation
-
-Idempotency and duplicate prevention
-
-Fraud and payment-limit validation
-
-Funds reserved before biller request
-
-Ledger entries for wallet movements
-
-Completed, Failed, and Unknown alternatives
-
-Unknown callback and retry handling
-
-Reconciliation after three re-queries
-
-No automatic release of Unknown funds
-
-Agent commission and PayLink fee income
-
-Failed-payment release kept in separate diagram
-
-Explicit state transitions match the official lifecycle
-
-I also checked that all `alt`, `opt`, `loop`, and `rect` fragments are balanced and that every explicit payment-state transition belongs to the permitted lifecycle. The constructs follow the documented Mermaid sequence-diagram syntax.&#x20;
-
-**One verification limitation:** I performed structural and logical validation, but did not execute a Mermaid rendering engine in this environment.
-
-**Recommendation:** Keep this as your first sequence diagram and create the failed-payment refund sequence separately, ensuring that its `Failed → Refunded` transition and wallet-release ledger entries connect consistently with this diagram.
-
-### Corrected Prompt
+### Prompt 2.1 – Pay a Bill Mermaid Syntax Correction
 
 Review the generated code, and identify any syntax error especially ones using ";" as mermaid reads whats after ";" as input
 
-### AI Answer
-
-I reviewed the actual `.mmd` file, including all 200 lines.
-
-**You are correct: there are semicolons inside Mermaid message and note text that should be removed.** They are not being used as intended punctuation and can cause Mermaid to interpret the remaining text as another statement.
-
-I found **11 semicolons across 7 lines**:
-
-| Line | Original text containing `;` | Correction |
-|---|---|---|
-| 13 | `authenticated; PayLink has...` | `authenticated. PayLink has...` |
-| 22 | `200 EGP; 4 EGP above...` | `200 EGP, 4 EGP above...` |
-| 24 | `decimal types; never use...` | `decimal types. Never use...` |
-| 61 | `available minus total; held plus total` | `available minus total, held plus total` |
-| 66 | Three semicolons | Replace with full stops or commas |
-| 104 | `processing; funds remain...` | `processing, funds remain...` |
-| 135 | `payment reference; do not submit...` | `payment reference, do not submit...` |
-| 161 | `Remain Unknown; retain...` | `Remain Unknown, retain...` |
-| 191 | `held; do not refund...` | `held, do not refund...` |
-
-There is also one important distinction: `<br/>` in the fee-calculation note is an HTML line break, not a semicolon, so it does not need to be removed.
-
-The official Mermaid documentation confirms this: semicolons can act as statement separators. To display an actual semicolon inside message text, Mermaid requires the entity code `#59;`.&#x20;
-
-&#x20;All 10 semicolons have been removed.
-
-### Additional syntax checks
-
-| Check | Result |
-|---|---|
-| `alt` fragments | 7 opened, correctly closed |
-| `opt` fragments | 6 opened, correctly closed |
-| `loop` fragments | 1 opened, correctly closed |
-| `rect` fragments | 2 opened, correctly closed |
-| HTML `<br/>` line breaks | Valid Mermaid syntax |
-| Remaining semicolons | 0 |
-| Unclosed fragments | 0 |
-
-**My recommendation:** Use the corrected file instead of the original. I found no other obvious structural syntax errors in the source. I haven't run it through an actual Mermaid rendering engine, so a final rendering check is still advisable.
-
----
-
-# Entry 3 – Refund a Failed Payment Sequence Diagram
-
-## Prompt 3 – Refund a Failed Payment Sequence Diagram
+### Prompt 3 – Refund a Failed Payment Sequence Diagram
 
 Act as a Senior Software Architect and UML Designer with experience in financial systems, digital wallets, transaction management, refunds, and payment processing.
 
@@ -779,143 +611,11 @@ Generate the diagram, review your own Mermaid code, correct any syntax or logica
 
 Do not claim that the diagram has been officially approved by the team.
 
-**AI Answer:**
-
-Refund a Failed Payment – Sequence Diagram
-
-The diagram follows the official PayLink payment lifecycle, including the distinction between Failed and Unknown.
-
-The central workflow is:
-1. The External Biller refuses the payment.
-2. PayLink changes the state from SentToBiller to Failed.
-3. PayLink instructs the Wallet to release the held funds.
-4. The Ledger records the release.
-5. Once the release is confirmed, the payment changes from Failed to Refunded.
-6. The customer receives an SMS and push notification.
-
-The diagram also accounts for timeouts, late biller responses, reconciliation, and duplicate responses. These follow the payment transitions in Section 2.5. 
-
-Pasted text(2).txt
-
-### 1. Complete Mermaid source code
-
-Source file created  
-refund-failed-payment-sequence.mmd
-
-### 2. Participants and responsibilities
-
-| Participant | Responsibility |
-|---|---|
-| Customer | Receives failure and refund notifications. |
-| External Biller | Sends payment refusal, confirmation, or later status information. |
-| PayLink | Coordinates the refund workflow and communicates between components. |
-| Payment Processor | Identifies payments and manages valid payment state transitions. |
-| Wallet | Releases held funds and reflects the updated available and held balances. |
-| Ledger | Records the financial movement associated with releasing held funds. |
-| Notification Service | Sends SMS and push notifications to the customer. |
-
-### 3. Alternative scenarios
-
-The diagram represents four important outcomes:
-
-A. Confirmed refusal: SentToBiller → Failed → Refunded. Funds are released and recorded in the ledger.
-
-B. Timeout: SentToBiller → Unknown. Funds remain held. A later refusal can transition the payment to Failed, while a later confirmation can transition it to Completed.
-
-C. Unresolved reconciliation: The payment remains Unknown, and funds are not released.
-
-D. Duplicate refusal: A repeated refusal after the payment is Refunded is ignored as a defensive implementation safeguard, avoiding another financial release.
-
-### 4. Assumptions and ambiguities requiring team review
-
-| Topic | Observation |
-|---|---|
-| Ledger structure | The brief requires ledger entries for every balance change, but does not define the exact entry structure. |
-| Wallet release failure | The required recovery behavior if the ledger or wallet release fails is not defined. |
-| Retry timing | The brief specifies retries after 1, 5, and 15 minutes, but does not clarify the precise timing reference. |
-| Re-query mechanism | It does not fully clarify whether re-query means checking payment status or resending a payment request. |
-| Duplicate release protection | The diagram includes a defensive safeguard against a second release. The specific implementation mechanism is not prescribed by the brief. |
-
-### 5. Final quality check
-
-| Requirement | Result |
-|---|---|
-| All seven participants included | Passed |
-| Biller refusal represented | Passed |
-| Correct payment state transitions | Passed |
-| Wallet hold release represented | Passed |
-| Ledger interaction included | Passed |
-| Unknown payments never automatically refunded | Passed |
-| Duplicate release safeguard included | Passed |
-| SMS and push notifications included | Passed |
-| Mermaid source provided | Passed |
-
-One important distinction: This diagram covers the automatic release of held funds following a failed payment. It does not cover FR-27, which is a separate customer-requested refund of an already Completed payment requiring support approval. 
-
-The source file is ready to place in your repository at:
-
-`/docs/design/refund-failed-payment-sequence.mmd`
-
-\*Corrected Prompt:\*
+### Prompt 3.1 – Refund Sequence Mermaid Syntax Correction
 
 Review the generated code, and identify any syntax error especially ones using ";" as mermaid reads whats after ";" as input
 
-\*AI Answer\*
-
-I reviewed the uploaded .mmd file. I found 5 syntax hazards, all involving semicolons (;) inside Mermaid message or note text.
-
-Mermaid sequence diagrams use semicolons as statement separators. Therefore, text after a semicolon can be interpreted as a new Mermaid statement, potentially causing a parsing error. 
-
-#### 1. Identified errors
-
-These are the five problematic lines in your original file:
-
-| Original line | Problematic text |
-|---|---|
-| 67 | entries; the release moves value... |
-| 73 | payment failed; held funds returned... |
-| 74 | payment failed; held funds returned... |
-| 84 | refund; the biller confirmed receipt. |
-| 91 | response; no state change |
-
-Recommended corrections:
-
-Replace the semicolons with periods or commas.
-
-#### 2. Other syntax checks
-
-I also checked the diagram structure:
-
-| Check | Result |
-|---|---|
-| sequenceDiagram declaration | Correct |
-| Participant declarations | Correct |
-| Message arrows (->>, -->>) | Correct |
-| alt / else / end blocks | Correct |
-| opt / end blocks | Correct |
-| loop / end blocks | Correct |
-| Note declarations | Correct |
-| Semicolons inside text | 5 found |
-
-I found no other obvious Mermaid syntax errors during the structural review. I have not executed the corrected file in a Mermaid renderer.
-
-#### 3. Corrected source file
-
-refund-failed-payment-sequence-corrected.mmd
-
-All five semicolons removed. Original diagram structure preserved.
-
-Corrected
-
-My recommendation: Use the corrected file in /docs/design/ instead of the original.
-
-One useful rule for your remaining diagrams: Avoid semicolons (;) entirely inside Mermaid sequence-diagram messages and notes. Use commas or periods instead.
-
----
-
-# Entry 4 – PayLink Payment State Diagram and Lifecycle
-
-## Prompt 4 – PayLink Payment State Diagram and Lifecycle
+### Prompt 4 – Payment State Diagram and Lifecycle
 
 Act as a Senior Software Architect and UML Designer with experience in financial systems, payment processing, digital wallets, transaction management, and state-machine design.
 
@@ -1173,86 +873,7 @@ Generate the diagram, review your own Mermaid code, correct all syntax and logic
 
 Do not claim that the diagram has been officially approved by the team.
 
-**AI Answer:**
-
-PayLink – Payment State Diagram and Lifecycle
-
-The attached prompt requests a UML state machine diagram following Section 2.5 of the official PayLink brief.
-
-The diagram contains eight payment states and nine valid business-state transitions.
-
-### 1. Payment states
-
-| State | Meaning |
-|---|---|
-| Initiated | A new payment request has been created. |
-| FundsHeld | The required amount has been reserved in the wallet. |
-| SentToBiller | The payment request has been sent to the external biller. |
-| Completed | The biller has confirmed successful payment. |
-| Failed | The biller has refused the payment or its failure has been confirmed. |
-| Unknown | The payment result is uncertain because no definitive response was received. |
-| Rejected | The payment was rejected because fraud checks failed or funds were insufficient. |
-| Refunded | Previously held funds have been released back to the wallet. |
-
-### 2. Official state transitions
-
-| From | Trigger | To |
-|---|---|---|
-| Initiated | Fraud checks pass and sufficient funds exist | FundsHeld |
-| Initiated | Fraud checks fail or funds are insufficient | Rejected |
-| FundsHeld | Request sent to biller | SentToBiller |
-| SentToBiller | Biller confirms | Completed |
-| SentToBiller | Biller refuses | Failed |
-| SentToBiller | Timeout | Unknown |
-| Unknown | Biller later confirms | Completed |
-| Unknown | Biller refuses or reconciliation confirms no payment | Failed |
-| Failed | Held funds released | Refunded |
-
-These transitions follow the official payment lifecycle. 
-
-Download payment-state-lifecycle.mmd
-
-The connections to `[*]` at the beginning and end represent the initial and final pseudostates in UML. They are not additional business-state transitions.
-
-### Important rules
-
-- Unknown keeps the money held until the actual result is known.
-- The retry schedule is 1, 5, and 15 minutes, with up to three re-queries.
-- Failed is not final because it can transition to Refunded.
-- Completed, Rejected, and Refunded are final states. 
-
-### 5. Important ambiguity: FR-27
-
-There is one issue your team should discuss.
-
-FR-27 allows customers to request refunds for completed payments with support approval. However, Section 2.5 explicitly identifies Completed as a final state.
-
-Therefore, I have deliberately excluded Completed → Refunded from this diagram. The completed-payment refund should be treated as a separate workflow until the team resolves how it relates to the official lifecycle. 
-
-### 6. Quality check
-
-| Check | Result |
-|---|---|
-| Eight official states | Passed |
-| Nine official transitions | Passed |
-| Correct initial state | Passed |
-| Three final states | Passed |
-| Unknown cannot be automatically refunded | Passed |
-| Failed → Refunded | Passed |
-| No invented payment states | Passed |
-| No semicolons in Mermaid source | Passed |
-
-The source file is ready to place in:
-
-`/docs/design/payment-state-lifecycle.mmd`
-
-It is ready for your review and team discussion, not yet officially approved.
-
----
-
-# Entry 5 – PayLink Database Entity Relationship Diagram (ERD)
-
-## Prompt 5 – PayLink Database Entity Relationship Diagram (ERD)
+### Prompt 5 – Database Entity Relationship Diagram (ERD)
 
 Act as a Senior Software Architect, Database Designer, and UML Designer with experience in relational database design, financial systems, digital wallets, payment processing, transaction management, and database normalization.
 
@@ -1749,86 +1370,8 @@ Generate the ER diagram, review the Mermaid source code carefully, correct any s
 
 Do not claim that the database design has been officially approved by the team.
 
-**AI Answer:**
+### Prompt 6 – DevOps Repository Foundation
 
-# PayLink – Complete Database ER Diagram
-
-I've created the database ER diagram covering the **entire PayLink project, FR-1 through FR-28**, rather than limiting it to the requirements assigned to one team member.
-
-**Database design**
-
-Created
-
-# 33 tables
-
-Proposed relational entities across all major PayLink modules
-
-**Included areas**
-
-- Accounts, roles and verification
-- Wallets, holds and ledger entries
-- Billers, services and bill inquiries
-- Payments, idempotency and state history
-- Fees, promotions and commissions
-- Fraud rules and account blocking
-- Notifications and delivery retries
-- Audit logging
-- Refund requests
-- Settlement and reconciliation
-
-## 2. Important design decisions
-
-There are several important decisions in the proposed design:
-
-**Wallet and ledger:** Available and held balances are derived from ledger entries rather than independently overwritten. Wallet transactions group financial operations, while ledger entries record the individual movements.
-
-**Biller catalog:** `BILLER`, `SERVICE`, and `BILLER_SERVICE` allow different billers to offer different services. `SERVICE_INPUT_FIELD` supports different required inputs, such as meter numbers and phone numbers.
-
-**Payment lifecycle:** `PAYMENT_STATE_HISTORY` preserves state changes, and the payment state is restricted to the eight official states.
-
-**Configuration:** Fee rules, promotions, daily limits, and payment limits are stored in configuration entities so administrators can change them.
-
-**FR-27:** Completed-payment refund requests are stored separately in `REFUND_REQUEST`. I have not introduced a `Completed → Refunded` transition because that would contradict Section 2.5's final-state definition.&#x20;
-
-## 3. Things requiring team review
-
-The source documents leave some database details open. In particular:
-
-- The exact ledger accounting structure.
-- Whether each account can own multiple wallets.
-- Idempotency key scope and retention.
-- The exact fields required for customer registration.
-- How completed-payment refunds under FR-27 relate to the payment lifecycle.
-- Whether the proposed unique constraints match the team's implementation.
-
-These are documented in the design notes rather than silently treated as official requirements.&#x20;
-
-## 4. Final checks
-
-Passed static checks
-
-| Check | Result |
-|---|---|
-| 33 entity declarations | Passed |
-| Primary keys identified | Passed |
-| Foreign keys identified | Passed |
-| Relationships included | Passed |
-| More than 10 meaningful tables | Passed |
-| No semicolons in Mermaid source | Passed |
-| FR-1 to FR-28 considered | Passed |
-| Source file created | Passed |
-
-I checked the source structure and references, but could not run it through a Mermaid rendering engine here. Please render it in Mermaid Live Editor or your VS Code Mermaid extension before committing it.
-
-**Save the source file at:**
-
-`/docs/design/paylink-database-er.mmd`
-
-This is a proposed database design for team review, not an officially approved schema.
-
-
-
-## Devops first entry
 Act as a Senior DevOps and Quality Assurance Engineer helping our university team prepare the Phase 1 foundation for PayLink.
 
 You are responsible for preparing the GitHub repository, DevOps infrastructure, testing foundation, and documentation structure.
@@ -2180,12 +1723,7 @@ Do not implement PayLink business functionality.
 
 The goal is a clean, collaborative, documented Phase 1 foundation that the entire team can continue developing.
 
-**Ai answer**
-created a zip file with the folders and templetes and asked to confirm the frameworks and workflow 
-
-# Entry 6 – Ensuring all diagrams are unified
-
-## Prompt 6 PayLink – Business Rule Ambiguity Resolution and Design Decision Register
+### Prompt 7 – Business-Rule Ambiguity Resolution and Design Decision Register
 
 Act as a Senior Software Architect, Financial Systems Analyst, and Requirements Engineer specializing in digital wallets, payment processing, accounting systems, and UML design.
 
@@ -2427,44 +1965,7 @@ List the financial and lifecycle conditions that must always hold regardless of 
 
 The goal is to produce a decision register that can be used as the foundation for all subsequent diagram corrections.
 
- # AI Answer Summary: 
-
-**Overall result: Requires corrections**
-
-The initial review examined all six PayLink diagrams and identified **18 issues**. The diagrams had a good foundation, but they were not yet consistent enough to be treated as one complete design package.
-
-### Issue breakdown
-
-| Severity | Number of issues |
-|---|---:|
-| Critical | 1 |
-| High | 7 |
-| Medium | 8 |
-| Low | 2 |
-| **Total** | **18** |
-
-### Main findings
-
-1. **Refund sequence:** Successful resolution of an `Unknown` payment did not finalize the original wallet hold or show all required financial movements.
-2. **TopUpNet:** The accepted acknowledgement and callbacks arriving while a payment was still `SentToBiller` were not fully represented.
-3. **Database constraints:** Idempotency-key uniqueness and duplicate-callback protection were insufficiently specified.
-4. **Use-case diagram:** The original diagram used flowchart notation rather than native UML use-case notation. Support Employee payment search was also missing.
-5. **Accounting and audit:** The domain class diagram and ERD did not fully agree about revenue accounts, ledger direction, and audit records.
-6. **Notifications:** The two sequence diagrams could create duplicate failure notifications.
-7. **Relationships:** Some class-diagram multiplicities differed from the corresponding ERD relationships.
-
-### What was already correct
-
-- The payment-state diagram contained the eight permitted states and transitions.
-- Funds were reserved before the biller was called.
-- Funds remained held while a payment was `Unknown`.
-- Completed-payment refund requests were separated from failed-payment releases.
-- The main Pay-Bill workflow had the correct financial ordering.
-
-### Initial conclusion
-
-The diagrams did not need to be restarted. The most important corrections concerned Unknown-payment settlement, TopUpNet's asynchronous workflow, database duplicate protection, and consistency between the accounting models.
- # Prompt 7 - Final UML Design Package Validation and Cross-Diagram Consistency Audit
+### Prompt 8 – Final UML Design Package Validation and Cross-Diagram Audit
 
 Act as a Senior Software Architect, UML Reviewer, Database Architect, Financial Systems Engineer, and Software Design Auditor.
 
@@ -2982,68 +2483,386 @@ Count unique underlying issues rather than counting the same defect multiple tim
 
 The ultimate objective is to deliver one coherent PayLink design package in which all six diagrams agree with the official project brief, with one another, and with the same underlying business and financial model.
 
- # AI Answer Summary
-**Overall result: Mostly correct with minor issues**  
-**Status: Ready for team review, but not yet implementation-approved.**
+## Items to complete before submission
 
-The six diagrams were reviewed again after the correction pass, using the official PayLink project brief as the primary reference and the team's requirements document as a secondary reference.
+1. Replace every “To be filled in” metadata value with the actual date, author and AI tool/model used.
+2. Review each verdict and change it to Accepted, Fixed or Rejected with your own reason. The current “Pending” notes are reminders, not final verdicts.
+3. For Prompt 9, verify whether the answer summary belongs to the business-rule decision-register prompt. The source file’s summary describes an 18-issue diagram audit instead.
+4. Check the referenced Mermaid and DevOps files in the repository. Do not claim they render, build or deploy unless those checks were actually run.
 
-### Corrections made
+## Prompt 9 – Biller Catalog Implementation
 
-| Diagram | Correction |
-|---|---|
-| Use-case diagram | Converted to Mermaid's native UML use-case notation and clarified fee calculation in the inquiry flow. |
-| Domain class diagram | Clarified revenue-account, ledger, idempotency, callback, notification, reconciliation, and payment-limit concepts and responsibilities. |
-| Pay-Bill sequence | Clarified successful financial settlement, service-fee income, and agent-commission postings. |
-| Failed-payment release sequence | Focused the sequence on releasing the original hold after a definitive `Failed` result. |
-| Payment-state diagram | Preserved the existing eight-state lifecycle; no semantic change was needed. |
-| Database ERD | Added the missing payment-to-limit-configuration relationship and clarified important uniqueness and integrity constraints. |
+Act as a Senior NestJS, TypeORM, PostgreSQL, and Test-Driven Development Engineer working on the PayLink university software engineering project.
 
-### Final audit results
+I am responsible for the **Biller Catalog** module. Work in the existing repository and follow its actual architecture, naming conventions, TypeORM configuration, migration approach, DTO validation style, controller conventions, and test setup.
 
-| Measure | Result |
-|---|---:|
-| Diagrams reviewed | 6 |
-| Static checks passed | 38 / 38 |
-| Static checks failed | 0 |
-| Remaining critical issues | 0 |
-| Remaining high-severity structural issues | 0 |
-| Medium residual issues | 3 |
-| Low verification caveats | 1 |
-| Direct unresolved cross-diagram conflicts | 0 |
-| Minor cross-diagram gaps | 3 |
-| Pending decisions directly affecting the diagrams | 19 |
+The official PayLink project brief is the primary source for required behavior. The team's ERD and existing implementation are supporting references. Inspect the repository and relevant files before proposing or changing code. Do not replace the existing architecture with a new one.
 
-The three medium residual issues concern database constraints that still need to be enforced in implementation, the exact scope of support/audit visibility, and ensuring financial postings and payment-state changes are atomic or safely recoverable.
+### 1. Scope
 
-### Important validation limitation
+Implement the catalog concepts needed to manage:
 
-The 38 checks were static source-structure and reference checks. An executable Mermaid parser or renderer was not available during the audit, so these checks do **not** prove that every diagram renders successfully on GitHub.
+- Billers.
+- Services offered by billers.
+- The association between a biller and a service.
+- Required customer input-field definitions for a biller-service, such as a meter number or phone number.
+- Active and disabled billers and services.
+- Minimum and maximum permitted amounts where the catalog model supports them.
 
-The use-case diagram uses Mermaid's `usecase-beta` syntax, which requires Mermaid 12 or newer and is still a beta feature. It should be tested in the target GitHub repository before merging.
+Use the existing or agreed entities and names where present:
 
-### Decisions still requiring team approval
+- `Biller`
+- `Service`
+- `BillerService`
+- `ServiceInputField`
 
-The corrected diagrams must not be treated as resolving open business questions. Important examples include:
+Do not create duplicate concepts under new names. Check the ERD and current TypeORM entities before adding relationships or columns. If the ERD does not specify a detail, identify it as a proposed implementation choice rather than an official business rule.
 
-- **Q-15 / Q-16:** Idempotency-key scope, retention, and behavior when a key is reused with different request data.
-- **Q-24:** TopUpNet's accepted-response timeout and callback waiting period.
-- **Q-27:** Which wallet funds an agent-assisted payment and how customer authorization works.
-- **Q-36 / Q-37:** When settlement-file absence proves non-payment and how discrepancies involving Failed or Refunded payments are handled.
-- **Q-39 / Q-40:** How completed-payment refunds are represented and which amounts or commissions are reversed.
-- **Q-44:** Whether payment limits apply to the bill amount or the total including the service fee.
+### 2. Required catalog operations
 
-### Final conclusion
+Implement the relevant service operations using the repository's established service style:
 
-The corrected package is coherent enough to present to the team for review. The diagrams do not need to be restarted. Before implementation approval, the team should settle the financially important open decisions, verify the Mermaid rendering in the target environment, and ensure that the documented database constraints are implemented in the actual database.
+- Create a biller.
+- Create a service.
+- Associate a service with a biller.
+- Define required input fields for a biller-service.
+- Retrieve input-field definitions for a biller-service.
+- List active billers.
+- List active services associated with a biller.
+- Update biller information.
+- Disable a biller.
+- Update service information.
+- Disable a service.
 
-A key distinction must remain clear:
+Validate amount ranges. A minimum amount must not exceed the maximum amount when both are supplied. Do not introduce extra amount rules unless they are supported by the brief or current approved design.
 
-- **Failed-payment release:** `Failed` → `Refunded` after the original held funds are released.
-- **Completed-payment refund:** A separate refund-request workflow; it must not introduce a `Completed` → `Refunded` payment-state transition.
+### 3. Persistence and TypeORM requirements
+
+- Use the existing `DataSource` and TypeORM module configuration.
+- Add the entity relationships and join columns required by the current ERD and queries.
+- Create a new migration for schema changes. Do not rely on `synchronize` as a substitute for migrations.
+- Preserve existing data and migration history.
+- Use the repository's existing naming and timestamp conventions.
+- Handle database uniqueness conflicts through the application's established exception/error-mapping approach.
+- Keep entity persistence concerns out of the HTTP controller.
+
+### 4. HTTP API and documentation
+
+Expose the catalog operations through the Biller Catalog controller and follow the existing route conventions. The implementation checkpoint included these routes; verify them against the current controller before changing or duplicating them:
+
+- `POST /biller-catalog/billers`
+- `POST /biller-catalog/services`
+- `POST /biller-catalog/billers/:billerId/services`
+- `POST /biller-catalog/input-fields`
+- `GET /biller-catalog/biller-services/:billerServiceId/input-fields`
+- `GET /biller-catalog/billers`
+- `GET /biller-catalog/billers/:billerId/services`
+- `PATCH /biller-catalog/billers/:billerId`
+- `PATCH /biller-catalog/billers/:billerId/disable`
+- `PATCH /biller-catalog/services/:serviceId`
+- `PATCH /biller-catalog/services/:serviceId/disable`
+
+Use request and response DTOs rather than exposing TypeORM entities directly. Add validation decorators consistent with the rest of the project and document request bodies, responses, status codes, and route parameters in Swagger/OpenAPI. Do not claim an endpoint exists until it is implemented and appears in the generated OpenAPI document.
+
+### 5. Testing requirements – use TDD honestly
+
+Before implementing each new behavior:
+
+1. Add a meaningful test that expresses the expected behavior.
+2. Run that test and record the actual failure.
+3. Implement the smallest change that makes it pass.
+4. Refactor without changing the behavior.
+5. Rerun the focused test and the relevant broader suite.
+
+Cover at least:
+
+- Successful biller and service creation.
+- Creating a biller-service association.
+- Creating and retrieving input-field definitions.
+- Listing only active billers and services where the operation requires it.
+- Updating and disabling billers and services.
+- Invalid amount ranges.
+- Unknown biller, service, or association identifiers.
+- Duplicate or conflicting records.
+- Controller request validation and HTTP status/error mapping.
+
+Do not write empty test files or claim a test-first RED stage when no meaningful assertion failed. Do not fabricate old test output or rewrite Git history to make a change appear test-first.
+
+### 6. Constraints
+
+- Do not implement payment processing, wallet operations, fee calculation, or provider communication inside Biller Catalog.
+- Do not put raw SQL or FXML-like routing logic in controllers.
+- Do not bypass TypeORM migrations.
+- Do not hardcode provider-specific request formats into catalog entities.
+- Do not invent biller production API contracts.
+- Do not modify unrelated modules to make the catalog pass unless an explicit module contract requires it.
+- Keep changes small and explain every file created or modified.
+
+### 7. Expected output
+
+Work in this order:
+
+1. Summarize the existing catalog-related architecture and the files inspected.
+2. Identify the required schema and API gaps.
+3. Propose the implementation plan and tests.
+4. Implement the entity, migration, service, DTO, controller, and module changes needed.
+5. Show the focused test results and broader test results that were actually run.
+6. Show the generated OpenAPI routes that were verified.
+7. List all files created or modified.
+8. List unresolved assumptions or work outside this module's scope.
+
+Do not claim the module is complete or approved merely because code was generated. Report only checks that were actually executed.
+
+## Prompt 9.1 – Biller Catalog Test and API Corrections
+
+Review the Biller Catalog implementation and the latest test output. Correct the defects exposed by the tests rather than weakening or deleting the assertions.
+
+In particular:
+
+- Check that every management method called by the controller actually exists in the service and is exported through the correct module/provider wiring.
+- Add or correct the missing biller-disable behavior if the controller test demonstrates that `disableBiller` is absent.
+- Keep controller tests focused on the public HTTP contract and service tests focused on catalog behavior.
+- Remove unused Swagger imports or decorators rather than leaving lint failures.
+- Confirm that update and disable operations return the intended HTTP response and status code.
+- Re-run the focused catalog tests, the broader Jest suite, lint, build, and migration checks where available.
+- Report the exact command and result for every check.
+
+**TDD evidence correction:** Inspect the actual test file and commit history. An empty test file is not a RED test and must not be described as a failing-test-first stage. Only report RED evidence when a real assertion failed before the implementation was added. Do not invent a test failure, commit, or result.
+
+At the recorded checkpoint, the catalog-management test suite had exposed missing methods and the controller tests had exposed the missing `disableBiller` behavior. The subsequent checkpoint reported 24 suites and 161 tests passing, with 91.09% overall line coverage. Treat these as historical reported results, not as a guarantee about the current branch. Re-run the suite before submission if any code has changed.
+
 ---
 
-# Entry - T1.1-T1.4 Accounts and Ledger Foundation
+## Prompt 10 – Common Biller Integration Architecture and Provider Adapters
+
+Act as a Senior Software Architect and NestJS Integration Engineer specializing in provider adapters, HTTP integrations, asynchronous payments, and fault-tolerant financial systems.
+
+I am implementing the **Biller Integration** module for PayLink. Inspect the actual repository, the official project brief, the current ERD, and existing module patterns before changing code. The project brief defines the required provider protocols and broad behavior. It does not necessarily define every wire-level JSON property, XML element, signature header, or signing algorithm.
+
+### 1. Architectural objective
+
+Create one stable internal integration contract so Payment Processing can communicate with different billers without depending on their individual protocols.
+
+Use an Adapter and Factory structure that fits the existing NestJS application. The intended responsibilities are:
+
+- A common client interface for inquiry and payment operations.
+- A shared base client for HTTP transport, endpoint configuration, timeouts, and normalized transport errors.
+- Normalized DTOs for inquiry and payment requests and responses.
+- One adapter per provider.
+- Provider services that expose a consistent internal contract.
+- A factory that selects the provider implementation using the biller code.
+- A single integration service that other PayLink modules call.
+- A NestJS module that registers and exports the intended public service/factory contract.
+
+The implementation checkpoint used names such as `BillerClient`, `BaseBillerClient`, `BillerProviderService`, `BillerAdapterFactory`, `BillerIntegrationService`, and `BillerIntegrationModule`. Reuse existing names if they are already present.
+
+### 2. Provider behavior
+
+Implement the provider-specific translation while keeping the internal PayLink contract normalized.
+
+**ElectroCo**
+
+- REST/JSON.
+- Inquiry by meter number.
+- Immediate response for the normal flow.
+- Keep its request/response mapping inside the ElectroCo adapter.
+
+**AquaCo**
+
+- SOAP-style XML over HTTP.
+- Use its own field names and response/error mapping.
+- Support the expected slower response behavior.
+- Normalize an overpayment rejection and its provider error code/message into the common result/error contract.
+
+**TopUpNet**
+
+- REST/JSON.
+- The provider first acknowledges the request as accepted and later sends a success or failed callback.
+- Normalize the initial accepted acknowledgement as a pending/non-final integration result. Do not create an `Accepted` PayLink payment state.
+- Validate and normalize callback payloads where the adapter contract requires it.
+- Do not claim that PayLink has a working callback HTTP receiver, persistent callback storage, duplicate-event protection, or completed Payment-state integration unless those components are separately implemented and tested.
+
+### 3. Shared transport and error handling
+
+Implement consistent handling for:
+
+- Missing or invalid provider configuration.
+- Request timeout/abort.
+- Network/transport failure.
+- Non-success HTTP response.
+- Empty or malformed provider response.
+- Provider-specific business rejection.
+
+Use typed errors or normalized result types consistent with the repository. Make the request timeout configurable. The PayLink brief requires a 10-second timeout for live billers; do not confuse a transport timeout exception with the Payment Processing behavior that must transition a payment to `Unknown` and retain its wallet hold.
+
+### 4. Extensibility and separation
+
+- Payment Processing should depend on the common integration contract, not on ElectroCo/AquaCo-specific DTOs or HTTP code.
+- Adding another provider should primarily require a new adapter/provider registration and its configuration, not edits throughout existing modules.
+- The adapter must not mutate wallet balances or payment lifecycle states.
+- The Biller Catalog must not own provider protocol behavior.
+- Keep configuration externalized using environment variables or the project's established configuration mechanism.
+- Do not introduce unrelated dependencies without explaining why they are needed.
+
+### 5. Tests
+
+Add unit tests for the common client behavior and provider adapters. Cover normal responses, business rejections, malformed responses, missing configuration, transport errors, timeouts, amount/field mapping, and TopUpNet accepted-response/callback normalization where implemented.
+
+Mock fetch/network behavior in unit tests. Keep provider contract assumptions explicit. Do not let mocks make unverified production claims.
+
+### 6. Expected output
+
+1. Explain the current integration architecture and identified gaps.
+2. Show the common contract and provider-specific mapping decisions.
+3. Implement the adapters, services, factory, integration service, module registration, and tests needed for the scoped work.
+4. Report actual test/build results.
+5. List all files created or modified.
+6. Identify anything not implemented, especially the separate TopUpNet callback receiver and Payment Processing state/hold integration.
+
+Do not claim the entire end-to-end payment workflow is complete based only on adapter unit tests.
+
+## Prompt 10.1 – Provider Contract Assumptions and AquaCo Response Handling
+
+Review the generated provider adapters against the official project brief and the actual project-owned mock-server contracts. Correct unsupported assumptions and document the boundary between official requirements and mock-specific implementation details.
+
+Apply these rules:
+
+1. The brief establishes ElectroCo as REST/JSON, AquaCo as SOAP-style XML over HTTP, and TopUpNet as asynchronous REST/JSON. Do not claim that the brief itself specifies exact JSON property names, XML element names, SOAPAction values, signature header names, or signing algorithms unless the source explicitly says so.
+2. Treat agreed local mock wire formats as **project-owned test contracts**, not as claims about real providers' production APIs.
+3. Make the adapters match those local mock contracts exactly and keep provider-specific translation within the relevant adapter.
+4. Check AquaCo XML generation and parsing carefully. Do not describe a regex-based parser as production-grade XML handling. If the current parser is limited, record that limitation and propose a safe correction that fits the repository's dependencies. Do not add a dependency without checking the project first.
+5. Verify that AquaCo's overpayment response becomes the intended normalized rejection and preserves the provider error code/message.
+6. Verify TopUpNet's initial `accepted` response remains non-final and is normalized to a pending integration result. Do not add a payment state named `Accepted`.
+7. Verify that a timeout is surfaced as an integration error only. Payment Processing must separately decide the payment state and wallet-hold outcome.
+8. Do not claim callback delivery is end-to-end complete until PayLink has a callback endpoint, persistence/deduplication, and payment-state integration.
+
+Reject any generated explanation that presents unspecified mock details as official provider requirements. Provide the corrected adapter behavior, tests, remaining limitations, and exact changed-file list based on the repository state actually inspected.
+
+---
+
+## Prompt 11 – Mock Biller Environment, ElectroCo API v2, and Contract Verification
+
+Act as a Senior Integration Test Engineer and DevOps Engineer working on the existing PayLink NestJS/TypeORM project.
+
+Prepare a local mock environment for the billers and verify the integration adapters against those mocks. Work with the current repository and Compose configuration. Do not replace the existing application or database setup.
+
+### 1. Mock servers
+
+Create or update local mock servers for the providers required by the current integration scope:
+
+- ElectroCo: REST/JSON.
+- AquaCo: SOAP-style XML over HTTP.
+- TopUpNet: REST/JSON with an initial accepted response and a later callback.
+
+Each mock should:
+
+- Expose a health endpoint for container health checks.
+- Have a Dockerfile.
+- Use deterministic test fixtures for success and relevant failure paths.
+- Read configuration from environment variables where appropriate.
+- Return responses matching the corresponding adapter contract.
+
+AquaCo should support its slower response behavior and reject a payment that exceeds the mock bill amount. ElectroCo should support a deterministic delayed response for timeout testing. TopUpNet should be able to issue a later success or failed callback and, when configured, send a duplicate callback for testing the future receiver.
+
+### 2. Docker Compose
+
+Add a Compose overlay rather than unnecessarily replacing the existing Compose file. Configure the application to reach the mock services using internal Docker service names and environment variables. Add health checks and expose local host ports only as needed for development/test access.
+
+Do not put real secrets in source control. Use a clearly identified local-only mock secret for local testing.
+
+### 3. ElectroCo API v2 change request
+
+Implement the ElectroCo-specific change request without spreading provider-specific changes through Payment Processing, Wallet, Biller Catalog, or other modules.
+
+The change request requires:
+
+- New v2 request field names.
+- Amount conversion from EGP (pounds) to piasters for payment requests.
+- Conversion of piaster bill amounts back into EGP for normalized PayLink responses.
+- Signing every request.
+
+For the current local mock contract, use the exact agreed field names, signature header, and signing procedure implemented by the mock. The current documented mock uses `api_version: 2`, `request_ref`/`payment_ref`, `service_code`, `customer_fields`, `amount_piasters`, and an `X-Signature` HMAC-SHA256 digest over the exact serialized JSON body. These are the mock contract details; do not claim the project brief independently specifies them.
+
+Use exact decimal arithmetic for conversion. Do not use JavaScript floating-point arithmetic for money. Reject values with more than two decimal places if that is the current agreed conversion rule. Fail clearly when the required local signing secret is missing.
+
+### 4. Contract smoke tests
+
+Create a real HTTP smoke-test script that exercises the PayLink adapters against the running mock containers. Cover:
+
+- ElectroCo v2 inquiry signature and response conversion.
+- ElectroCo v2 payment amount conversion and signature.
+- AquaCo SOAP-style inquiry and XML response normalization.
+- AquaCo overpayment rejection and error normalization.
+- TopUpNet accepted acknowledgement normalization.
+- ElectroCo delayed response exceeding the configured 10-second request timeout.
+
+Keep the slow timeout test separately selectable so the ordinary smoke test does not always wait for the delayed fixture.
+
+The smoke test must make real HTTP requests to the mocks. Do not describe it as a live-provider test.
+
+### 5. Integration documentation
+
+Create or update an integration document that records:
+
+- Adapter/Factory architecture and source-file responsibilities.
+- The local mock endpoints and HTTP methods.
+- The local mock request/response contract for each provider.
+- Required environment variables and their purpose.
+- How to start the Compose environment.
+- Health-check commands.
+- Build and smoke-test commands.
+- Timeout behavior and its boundary with Payment Processing.
+- ElectroCo v2 changes and the relevant files.
+- Known incomplete work, especially TopUpNet callback receiving and persistence.
+
+Do not invent the exact changed-file list from memory. Inspect Git history. Use `git log --follow` to locate the relevant ElectroCo adapter commits, then `git show --name-status <commit>` or `git diff --name-status <base>..<head>` to establish the actual file list. If Git history is unavailable, explicitly say that the exact diff is unverified.
+
+### 6. Acceptance criteria
+
+The task is complete only when:
+
+- All mock containers build and start using the documented Compose command.
+- Their health endpoints respond successfully.
+- The normal contract smoke test passes.
+- The optional slow timeout test produces the expected integration timeout error.
+- ElectroCo v2 fields, piaster conversion, and request signing match the local mock contract.
+- AquaCo XML and overpayment behavior normalize correctly.
+- TopUpNet acceptance is not mistaken for final payment completion.
+- Documentation distinguishes verified behavior from remaining work.
+
+Report only commands actually run and outputs actually observed. Do not claim that the adapter timeout itself transitions a payment to `Unknown`, retains wallet funds, or releases a hold. Those are Payment Processing and Wallet responsibilities and must be verified separately.
+
+## Prompt 11.1 – Verification Report and Scope Corrections
+
+Review the actual results from the mock-server contract smoke tests and the integration documentation. Produce a verification report that distinguishes:
+
+- Checks that passed.
+- Checks that failed.
+- Checks that were not run.
+- Behaviors that are implemented only in the adapter/mock layer.
+- Behaviors that still require Payment Processing or another module.
+
+At the recorded checkpoint, the user reported these successful checks:
+
+- ElectroCo v2 signed inquiry, with piasters normalized to EGP 125.50.
+- ElectroCo v2 payment, with EGP converted to piasters and the request signed.
+- AquaCo SOAP-style inquiry, with XML response normalization.
+- AquaCo overpayment rejection with `OVERPAYMENT`.
+- TopUpNet immediate `accepted` response normalized to `PENDING`.
+- The `--slow` ElectroCo fixture taking 12 seconds exceeded the configured 10-second timeout and produced the adapter timeout error.
+
+Use these as reported historical results only. Re-run the commands before submission if the code or environment has changed.
+
+Do not mark TopUpNet asynchronous processing complete: the callback receiver, persistent callback/event identifiers, duplicate-callback protection, and payment update integration were not present in the reviewed implementation record. Do not claim that timeout handling in the adapter proves the payment is in `Unknown` or that wallet funds remain held.
+
+For the ElectroCo v2 change-request report, distinguish the known source-tree touchpoints from the exact Git diff. The documented touchpoints include the ElectroCo adapter, its unit tests, ElectroCo mock server and Dockerfile, Compose overlay, and contract smoke-test script. Do not call this a Git-verified changed-file list until the actual commit or range has been inspected.
+
+Finish with a table of verified behavior, evidence/command, result, and remaining limitation. Do not fabricate test output or claim team approval.
+
+
+## Implementation work records (prompt summaries only)
+
+### T1.1 to T1.4 Accounts and Ledger Foundation
 
 **Prompt summary:** Add verification-level and user-account entities, wallet/hold/transaction/ledger entities, env-configured TypeORM, a Decimal-based ledger service, and focused Jest tests.
 
@@ -3053,16 +2872,17 @@ A key distinction must remain clear:
 
 ---
 
-# Entry - T1.5-T1.8 Wallet Operations and Idempotency
+### T1.5 to T1.8 Wallet Operations and Idempotency
 
 **Prompt summary:** Implement wallet top-up, hold, release, charge confirmation, and refund ledger flows with operation-key idempotency, pessimistic locking, migration, and Jest coverage.
 
 **Outcome:** Added atomic wallet operations, replay validation by operation key, locked/rechecked available funds during holds, and a unique operation-key index migration. Added typed, currency-specific clearing accounts after confirming that the ERD lacked a biller-settlement counter-account; fee income remains posted to the PayLink revenue account. Refunds use the approved request amount and configured refund-source account.
 
 **Risks and rejected patterns:** Apply the migration and configure the required clearing and revenue accounts for each currency before enabling these operations. Never classify top-up funding or biller payable amounts as fee revenue. Only credit approved, uncredited refund requests; refund fee/commission policy remains subject to Q-40.
+
 ---
 
-# Entry - T1.9-T1.12 Wallet API, Migrations, and Audit
+### T1.9 to T1.12 Wallet API, Migrations, and Audit
 
 **Prompt summary:** Add validated Swagger wallet balance/history/top-up endpoints, top-up records, database migrations, and transactional audit logging for each wallet movement.
 
@@ -3072,7 +2892,7 @@ A key distinction must remain clear:
 
 ---
 
-# Entry - T2.1-T2.6 & T2.9 Fee Strategies and Quote
+### T2.1 to T2.6 and T2.9 Fee Strategies and Quote
 
 **Prompt summary:** Add DB-configured fixed, percentage, and tiered fee strategies, a type registry, Decimal half-up quote calculation, biller-scoped promotion handling, and a validated Swagger quote endpoint.
 
@@ -3082,7 +2902,7 @@ A key distinction must remain clear:
 
 ---
 
-# Entry - T2.7-T2.8 Agent Commission Settlement
+### T2.7 to T2.8 Agent Commission Settlement
 
 **Prompt summary:** Add database-configured agent commission calculation and atomically record, credit, and audit eligible commissions during successful bill-payment settlement.
 
@@ -3092,7 +2912,7 @@ A key distinction must remain clear:
 
 ---
 
-# Entry - Task 1/2 Audit and Gap Fixes
+### Task 1 and 2 Audit and Gap Fixes
 
 **Prompt summary:** Audit Task 1 wallet/account/audit and Task 2 fee/commission flows against the ERD, with emphasis on Decimal arithmetic, ledger-derived balances, locking, audit evidence, configuration lookup, and migrations.
 
@@ -3102,7 +2922,7 @@ A key distinction must remain clear:
 
 ---
 
-# Entry - Tasks 3 & 4 Testing and CI
+### Tasks 3 and 4 Testing and CI
 
 **Prompt summary:** Make core-module Jest coverage easy to run and configure CI for Node 22, dependency installation, lint, build, tests, coverage, and the existing Docker smoke test.
 

@@ -1,63 +1,119 @@
 # PayLink
 
-Bill-payment and digital-wallet backend (university year-work project).
-This repository currently holds the **Phase 1 foundation only** - no PayLink business logic is implemented.
+Bill-payment and digital-wallet backend for the university year-work project. The repository is under active Phase 2 development.
 
-## Current status
-| Area | Status |
-|---|---|
-| Repo structure, docs templates | Created (templates, not completed) |
-| Requirements / design docs | **Not done** - team to complete |
-| Node.js application | Empty NestJS app with `GET /health` |
-| Docker / Compose | App + PostgreSQL 16 (healthcheck, named volume) |
-| CI | Structure check, lint/build/test, docker compose smoke test |
-| Branch protection | **Not verified** - see `docs/github-setup.md` |
+## Current foundation
+
+The current codebase includes:
+
+- NestJS 10 application using TypeScript strict mode and Node.js 22.
+- PostgreSQL 16 with TypeORM 0.3 and one shared TypeORM `DataSource`.
+- Explicit TypeORM migrations; schema synchronization is disabled.
+- Account and verification-level entity foundations.
+- Wallet, holds, transactions, ledger, clearing-account and top-up foundations.
+- Audit-log service and Jest unit / integration-style tests.
+- Fee-calculation strategies and commission services, with database migrations for fee and commission configuration.
+- Global DTO validation and generated OpenAPI documentation at `/api` (unless disabled).
+
+The fee-configuration migration creates the initial biller, service, biller-service, fee-rule and promotion tables. The full Biller Catalog API, Biller Integration adapters, Payment Processing, Notifications and Reconciliation are still being developed; check the active feature branches for their implementation status.
 
 ## Technology decisions
-| Item | Decision |
+
+| Area | Technology |
 |---|---|
-| Runtime | Node.js |
-| Node.js version | 22 LTS |
+| Runtime | Node.js 22 |
 | Package manager | npm |
-| Framework | NestJS 10 |
+| Framework | NestJS 10 + TypeScript strict mode |
 | Database | PostgreSQL 16 |
-| Test framework / linter | Jest (ts-jest) / ESLint + typescript-eslint |
+| ORM | TypeORM 0.3 |
+| Monetary arithmetic | `decimal.js`; PostgreSQL `numeric` columns |
+| DTO validation / transformation | `class-validator` / `class-transformer` |
+| Password hashing | `bcrypt` |
+| API documentation | `@nestjs/swagger` / OpenAPI |
+| Tests | Jest |
+
+## Run with Docker Compose
+
+Docker Compose starts PostgreSQL and the API. The API waits for PostgreSQL to become healthy, applies pending TypeORM migrations, and then starts NestJS.
+
+```powershell
+docker compose up --build
+```
+
+The API is available at `http://localhost:3000`.
+
+- Health check: `http://localhost:3000/health`
+- Swagger UI: `http://localhost:3000/api`
+- OpenAPI JSON: `http://localhost:3000/api-json`
+
+Swagger is enabled by default for local Docker Compose. Set `SWAGGER_ENABLED=false` to disable it. In production, Swagger is disabled by default unless explicitly enabled.
+
+To stop the services:
+
+```powershell
+docker compose down
+```
+
+To also remove the local PostgreSQL volume (this deletes the database data):
+
+```powershell
+docker compose down -v
+```
+
+## Local development
+
+Use Node.js 22 (the repository `.nvmrc` specifies `22`) and install the exact locked dependencies:
+
+```powershell
+npm ci
+npm run lint
+npm run build
+npm test
+```
+
+When running outside Docker, PostgreSQL must already be reachable and `DATABASE_URL` (or the individual `DB_*` variables) must be set in the terminal. Apply migrations before starting the API:
+
+```powershell
+npm run migration:run
+npm start
+```
+
+The local migration command builds the TypeScript project and runs pending compiled migrations. `npm run migration:show` displays migration status; `npm run migration:revert` reverts the latest migration.
+
+## Database and migration conventions
+
+- The application and migration CLI use the shared `DataSource` exported from `src/database/data-source.ts`.
+- Register every new entity in `src/database/data-source.ts`.
+- Register every new migration in the explicit `migrations` array in `src/database/data-source.ts`.
+- Keep `synchronize: false`. Schema changes must be represented by migrations, not automatic schema synchronization.
+- Migrations run as a separate step before the API process. Do not create a separate database connection for each feature module.
+- Use PostgreSQL `numeric` and `decimal.js` for monetary amounts. Do not use JavaScript `number` for money calculations.
 
 ## Repository structure
-```
-.github/workflows/ci.yml   CI workflow (skeleton)
-docs/                      requirements, design, plan, prompt log
-src/                       application code (empty)
-tests/                     automated tests (empty)
-Dockerfile                 (placeholder)
-docker-compose.yml         (placeholder)
+
+```text
+src/
+  accounts/       account and verification-level foundations
+  audit/          audit logging
+  database/       shared DataSource, decimal transformer, migrations
+  fees/           fee strategies, fee calculation and commissions
+  wallet/         wallet, ledger, holds, transactions and top-ups
+  main.ts         global validation, Swagger and application bootstrap
+tests/            Jest unit and integration-style tests
+docs/             requirements, design diagrams and implementation plan
 ```
 
-## Run with Docker
-```
-git clone https://github.com/alihasanen43/PayLink.git && cd PayLink
-docker compose up --build
-curl http://localhost:3000/health   # {"status":"ok"}
-```
-Defaults work without a `.env`; copy `.env.example` to `.env` to override.
+## CI
 
-## Local development (Node 22, npm)
-```
-npm install
-npm run lint && npm run build && npm test
-npm start            # after build
-```
-
-## CI pipeline
-On every push (and PRs to `main`): structure check, `npm` lint + build + test, and a `docker compose up` smoke test that curls `/health`.
-
-## Documentation
-- [Docs index](docs/README.md) | [Requirements](docs/requirements.md) | [Design](docs/design/README.md)
-- [Implementation plan](docs/implementation-plan.md) | [Prompt log](docs/prompt-log.md) | [GitHub setup](docs/github-setup.md)
+GitHub Actions runs repository structure checks, ESLint, the TypeScript build, Jest tests, coverage, and a Docker Compose smoke test. The Docker smoke test verifies both `/health` and the generated OpenAPI JSON endpoint.
 
 ## Contributing
+
 1. Never push directly to `main`.
-2. Branch from `main`: `docs/requirements-<name>`, `feature/<task>`, `ci/<task>`.
-3. Commit small; name the AI tool in the commit message if AI wrote more than half.
-4. Open a pull request; a teammate must review and CI must pass before merge.
-5. Resolve all review conversations, then merge.
+2. Work on a feature branch and keep commits focused.
+3. Add or update tests for behavior you change.
+4. Add and register a migration for every database schema change.
+5. Open a pull request; a teammate must review it and CI must pass before merge.
+6. Resolve all review conversations before merging.
+
+See `docs/README.md` for requirements and design documentation.

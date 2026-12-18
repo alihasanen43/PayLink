@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { UserAccount } from '../accounts/entities/user-account.entity';
 import { VerificationLevel } from '../accounts/entities/verification-level.entity';
@@ -11,6 +12,11 @@ import { TopUp } from '../wallet/entities/top-up.entity';
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletHold } from '../wallet/entities/wallet-hold.entity';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import { Biller } from '../biller-catalog/entities/biller.entity';
+import { Service } from '../biller-catalog/entities/service.entity';
+import { BillerService } from '../biller-catalog/entities/biller-service.entity';
+import { ServiceInputField } from '../biller-catalog/entities/service-input-field.entity';
+import { CreateServiceInputFieldTable1797521100000 } from './migrations/1797521100000-create-service-input-field-table';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
@@ -32,6 +38,10 @@ const dataSource = new DataSource({
     UserAccount,
     VerificationLevel,
     AuditLog,
+    Biller,
+    BillerService,
+    Service,
+    ServiceInputField,
     Commission,
     CommissionRule,
     Wallet,
@@ -42,12 +52,15 @@ const dataSource = new DataSource({
     PayLinkRevenueAccount,
     TopUp,
   ],
+  // Keep this explicit list: each committed migration is intentionally
+  // registered here, so the CLI and application use the same migration set.
   migrations: [
     CreateWalletDatabaseFoundation1734451100000,
     AddWalletIdempotencyAndClearingAccounts1734451200000,
     AddTopUpAuditAndMoneyPrecision1797520800000,
     CreateCommissionTables1797520900000,
     CreateFeeConfigurationTables1797521000000,
+    CreateServiceInputFieldTable1797521100000,
   ],
   synchronize: false,
 });
