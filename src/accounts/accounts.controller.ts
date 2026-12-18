@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,10 +18,10 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiSecurity,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -30,6 +32,7 @@ import {
   RegisteredAccount,
 } from './accounts.service';
 import { RegisterAccountDto } from './dto/register-account.dto';
+import { AccountBlockActionDto } from './dto/account-block-action.dto';
 import { UserRole } from './entities/user-account.entity';
 import { AdminApiKeyGuard } from './admin-api-key.guard';
 
@@ -80,8 +83,7 @@ export class AccountsController {
 
   @Post('agents')
   @UseGuards(AdminApiKeyGuard)
-  @ApiSecurity('adminApiKey')
-  @ApiHeader({ name: 'x-admin-api-key', required: true })
+  @ApiHeader({ name: 'x-admin-key', required: true })
   @ApiOperation({ summary: 'Create an AGENT account and initialize its wallet' })
   @ApiCreatedResponse({ description: 'Agent account and wallet created' })
   @ApiBadRequestResponse({ description: 'Invalid account registration data' })
@@ -96,8 +98,7 @@ export class AccountsController {
 
   @Patch(':id/verify')
   @UseGuards(AdminApiKeyGuard)
-  @ApiSecurity('adminApiKey')
-  @ApiHeader({ name: 'x-admin-api-key', required: true })
+  @ApiHeader({ name: 'x-admin-key', required: true })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Upgrade an account to VERIFIED' })
   @ApiOkResponse({ description: 'Account verification level updated' })
@@ -107,5 +108,41 @@ export class AccountsController {
     @Param('id', ParseUUIDPipe) userId: string,
   ): Promise<AccountIdentity> {
     return this.accountsService.upgradeToVerified(userId, ADMIN_API_ACTOR);
+  }
+
+  @Post(':id/block')
+  @UseGuards(AdminApiKeyGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'x-admin-key', required: true })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Block an account' })
+  @ApiOkResponse({ description: 'Account blocked and audit record written' })
+  @ApiBadRequestResponse({ description: 'Invalid block reason or account ID' })
+  @ApiConflictResponse({ description: 'Account is not active' })
+  @ApiNotFoundResponse({ description: 'Account not found' })
+  @ApiUnauthorizedResponse({ description: 'Invalid admin API key' })
+  block(
+    @Param('id', ParseUUIDPipe) userId: string,
+    @Body() input: AccountBlockActionDto,
+  ) {
+    return this.accountsService.blockAccount(userId, input.reason);
+  }
+
+  @Post(':id/unblock')
+  @UseGuards(AdminApiKeyGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'x-admin-key', required: true })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Unblock an account' })
+  @ApiOkResponse({ description: 'Account unblocked and audit record written' })
+  @ApiBadRequestResponse({ description: 'Invalid unblock reason or account ID' })
+  @ApiConflictResponse({ description: 'Account is not blocked' })
+  @ApiNotFoundResponse({ description: 'Account or active block not found' })
+  @ApiUnauthorizedResponse({ description: 'Invalid admin API key' })
+  unblock(
+    @Param('id', ParseUUIDPipe) userId: string,
+    @Body() input: AccountBlockActionDto,
+  ) {
+    return this.accountsService.unblockAccount(userId, input.reason);
   }
 }

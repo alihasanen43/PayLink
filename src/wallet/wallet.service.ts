@@ -34,11 +34,21 @@ interface PaymentFundingDetails {
   total_amount: string;
 }
 
-interface ApprovedRefundDetails {
+interface RefundRequestDetails {
+  requested_amount: string;
   credit_wallet_id: string | null;
   approved_amount: string;
   request_status: string;
   credited_at: Date | null;
+}
+
+export interface RefundRequestSummary {
+  refundRequestId: string;
+  paymentId: string;
+  customerUserId: string;
+  requestedAmount: string;
+  reason: string;
+  requestStatus: string;
 }
 
 interface IdempotentOperation {
@@ -54,6 +64,11 @@ interface IdempotentOperation {
 const SYSTEM_ACTOR: AuditActor = {
   type: 'SYSTEM',
   identifier: 'wallet-service',
+};
+
+const ADMIN_API_KEY_ACTOR: AuditActor = {
+  type: 'ADMIN_API_KEY',
+  identifier: 'configured-admin-api-key',
 };
 
 @Injectable()
@@ -178,6 +193,209 @@ export class WalletService {
       );
     }
     return new Decimal(row.total);
+  }
+
+  async requestRefund(
+    paymentId: string,
+    customerUserId: string,
+    requestedAmount: Decimal | string,
+    reason: string,
+  ): Promise<RefundRequestSummary> {
+    const amount = this.toPositiveDecimal(
+      requestedAmount,
+      'requested refund amount',
+    );
+    const normalizedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (!normalizedReason || normalizedReason.length > 500) {
+      throw new BadRequestException(
+        'reason must contain between 1 and 500 characters',
+      );
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const [payment] = await manager.query<{ customer_user_id: string }[]>(
+        `SELECT "customer_user_id"
+         FROM "payment"
+         WHERE "payment_id" = $1
+         FOR SHARE`,
+        [paymentId],
+      );
+      if (!payment) {
+        throw new NotFoundException(`Payment ${paymentId} was not found`);
+      }
+      if (payment.customer_user_id !== customerUserId) {
+        throw new ConflictException(
+          'Refund request customer does not match the payment customer',
+        );
+      }
+
+      const [request] = await manager.query<RefundRequestSummary[]>(
+        `INSERT INTO "refund_request" (
+           "payment_id",
+           "customer_user_id",
+           "requested_amount",
+           "approved_amount",
+           "reason",
+           "request_status"
+         )
+         VALUES ($1, $2, $3, 0, $4, 'PENDING')
+         RETURNING
+           "refund_request_id" AS "refundRequestId",
+           "payment_id" AS "paymentId",
+           "customer_user_id" AS "customerUserId",
+           "requested_amount"::text AS "requestedAmount",
+           "reason",
+           "request_status" AS "requestStatus"`,
+        [paymentId, customerUserId, amount.toFixed(2), normalizedReason],
+      );
+      if (!request) {
+        throw new InternalServerErrorException(
+          'Refund request insert returned no row',
+        );
+      }
+      await this.auditService.record(
+        SYSTEM_ACTOR,
+        'REFUND_REQUEST_CREATED',
+        normalizedReason,
+        null,
+        manager,
+        { type: 'REFUND_REQUEST', id: request.refundRequestId },
+      );
+      return request;
+    });
+  }
+
+  async approveRefundRequest(
+    refundRequestId: string,
+    approvedAmount: Decimal | string,
+    creditWalletId: string,
+    operationKey: string,
+  ): Promise<WalletTransaction> {
+    const amount = this.toPositiveDecimal(
+      approvedAmount,
+      'approved refund amount',
+    );
+    this.validateOperationKey(operationKey);
+    if (!creditWalletId) {
+      throw new BadRequestException('creditWalletId is required');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const [request] = await manager.query<RefundRequestDetails[]>(
+        `SELECT
+           "requested_amount"::text AS "requested_amount",
+           "credit_wallet_id",
+           "approved_amount"::text AS "approved_amount",
+           "request_status",
+           "credited_at"
+         FROM "refund_request"
+         WHERE "refund_request_id" = $1
+         FOR UPDATE`,
+        [refundRequestId],
+      );
+      if (!request) {
+        throw new NotFoundException(
+          `Refund request ${refundRequestId} was not found`,
+        );
+      }
+
+      const status = request.request_status.toUpperCase();
+      let newlyApproved = false;
+      if (status === 'PENDING') {
+        if (amount.greaterThan(request.requested_amount)) {
+          throw new BadRequestException(
+            'approved amount cannot exceed the requested amount',
+          );
+        }
+        await manager.query(
+          `UPDATE "refund_request"
+           SET "request_status" = 'APPROVED',
+               "approved_amount" = $2,
+               "credit_wallet_id" = $3,
+               "reviewed_at" = CURRENT_TIMESTAMP
+           WHERE "refund_request_id" = $1
+             AND "request_status" = 'PENDING'`,
+          [refundRequestId, amount.toFixed(2), creditWalletId],
+        );
+        newlyApproved = true;
+      } else if (status === 'APPROVED') {
+        if (
+          !new Decimal(request.approved_amount).eq(amount) ||
+          request.credit_wallet_id !== creditWalletId
+        ) {
+          throw new ConflictException(
+            'Refund request was already approved with different terms',
+          );
+        }
+      } else {
+        throw new ConflictException(
+          'Only a pending refund request can be approved',
+        );
+      }
+
+      const transaction = await this.creditApprovedRefund(
+        manager,
+        refundRequestId,
+        operationKey,
+      );
+      if (newlyApproved) {
+        await this.auditService.record(
+          ADMIN_API_KEY_ACTOR,
+          'REFUND_REQUEST_APPROVED',
+          `Approved refund of ${amount.toFixed(2)}`,
+          transaction.walletTransactionId,
+          manager,
+        );
+      }
+      return transaction;
+    });
+  }
+
+  async rejectRefundRequest(
+    refundRequestId: string,
+    reason: string,
+  ): Promise<void> {
+    const normalizedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (!normalizedReason || normalizedReason.length > 500) {
+      throw new BadRequestException(
+        'reason must contain between 1 and 500 characters',
+      );
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      const [request] = await manager.query<{ request_status: string }[]>(
+        `SELECT "request_status"
+         FROM "refund_request"
+         WHERE "refund_request_id" = $1
+         FOR UPDATE`,
+        [refundRequestId],
+      );
+      if (!request) {
+        throw new NotFoundException(
+          `Refund request ${refundRequestId} was not found`,
+        );
+      }
+      if (request.request_status.toUpperCase() !== 'PENDING') {
+        throw new ConflictException(
+          'Only a pending refund request can be rejected',
+        );
+      }
+      await manager.query(
+        `UPDATE "refund_request"
+         SET "request_status" = 'REJECTED',
+             "reviewed_at" = CURRENT_TIMESTAMP
+         WHERE "refund_request_id" = $1`,
+        [refundRequestId],
+      );
+      await this.auditService.record(
+        ADMIN_API_KEY_ACTOR,
+        'REFUND_REQUEST_REJECTED',
+        normalizedReason,
+        null,
+        manager,
+        { type: 'REFUND_REQUEST', id: refundRequestId },
+      );
+    });
   }
 
   async getTransactions(
@@ -524,95 +742,106 @@ export class WalletService {
   ): Promise<WalletTransaction> {
     this.validateOperationKey(operationKey);
 
-    return this.dataSource.transaction(async (manager) => {
-      const [refundRequest] = (await manager.query(
-        `SELECT "credit_wallet_id", "approved_amount", "request_status", "credited_at"
-         FROM "refund_request"
-         WHERE "refund_request_id" = $1
-         FOR UPDATE`,
-        [refundRequestId],
-      )) as ApprovedRefundDetails[];
-      if (!refundRequest) {
-        throw new NotFoundException(
-          `Refund request ${refundRequestId} was not found`,
-        );
-      }
-      if (refundRequest.request_status.toUpperCase() !== 'APPROVED') {
-        throw new ConflictException('Only an approved refund can be credited');
-      }
-      if (!refundRequest.credit_wallet_id) {
-        throw new ConflictException(
-          'Approved refund request has no credit wallet',
-        );
-      }
-      const decimalAmount = this.toPositiveDecimal(
-        refundRequest.approved_amount,
-        'approved refund amount',
+    return this.dataSource.transaction((manager) =>
+      this.creditApprovedRefund(manager, refundRequestId, operationKey),
+    );
+  }
+
+  private async creditApprovedRefund(
+    manager: EntityManager,
+    refundRequestId: string,
+    operationKey: string,
+  ): Promise<WalletTransaction> {
+    const [refundRequest] = await manager.query<RefundRequestDetails[]>(
+      `SELECT
+         "requested_amount"::text AS "requested_amount",
+         "credit_wallet_id",
+         "approved_amount"::text AS "approved_amount",
+         "request_status",
+         "credited_at"
+       FROM "refund_request"
+       WHERE "refund_request_id" = $1
+       FOR UPDATE`,
+      [refundRequestId],
+    );
+    if (!refundRequest) {
+      throw new NotFoundException(
+        `Refund request ${refundRequestId} was not found`,
       );
-      const wallet = await this.lockWallet(
-        manager,
-        refundRequest.credit_wallet_id,
+    }
+    if (refundRequest.request_status.toUpperCase() !== 'APPROVED') {
+      throw new ConflictException('Only an approved refund can be credited');
+    }
+    if (!refundRequest.credit_wallet_id) {
+      throw new ConflictException(
+        'Approved refund request has no credit wallet',
       );
-      const refundSource = await this.getClearingAccount(
-        manager,
-        ClearingAccountType.REFUND_SOURCE,
-        wallet.currencyCode,
-      );
-      const postings = this.refundPostings(wallet, refundSource, decimalAmount);
-      const existing = await this.findReplay(manager, operationKey, {
+    }
+    const decimalAmount = this.toPositiveDecimal(
+      refundRequest.approved_amount,
+      'approved refund amount',
+    );
+    const wallet = await this.lockWallet(
+      manager,
+      refundRequest.credit_wallet_id,
+    );
+    const refundSource = await this.getClearingAccount(
+      manager,
+      ClearingAccountType.REFUND_SOURCE,
+      wallet.currencyCode,
+    );
+    const postings = this.refundPostings(wallet, refundSource, decimalAmount);
+    const existing = await this.findReplay(manager, operationKey, {
+      operationType: 'REFUND',
+      amount: decimalAmount,
+      refundRequestId,
+      postings,
+    });
+    if (existing) {
+      return existing;
+    }
+
+    if (refundRequest.credited_at) {
+      const previousRefund = await manager
+        .getRepository(WalletTransaction)
+        .findOne({
+          where: { refundRequestId },
+          relations: { ledgerEntries: true },
+        });
+      if (
+        previousRefund &&
+        previousRefund.amount.eq(decimalAmount) &&
+        this.samePostings(previousRefund.ledgerEntries, postings)
+      ) {
+        return previousRefund;
+      }
+      throw new ConflictException('Refund request has already been credited');
+    }
+
+    const transaction = await this.ledgerService.postTransaction(
+      {
+        refundRequestId,
         operationType: 'REFUND',
         amount: decimalAmount,
-        refundRequestId,
+        operationKey,
         postings,
-      });
-      if (existing) {
-        return existing;
-      }
-
-      if (refundRequest.credited_at) {
-        const previousRefund = await manager
-          .getRepository(WalletTransaction)
-          .findOne({
-            where: { refundRequestId },
-            relations: { ledgerEntries: true },
-          });
-        if (
-          previousRefund &&
-          previousRefund.amount.eq(decimalAmount) &&
-          this.samePostings(previousRefund.ledgerEntries, postings)
-        ) {
-          return previousRefund;
-        }
-        throw new ConflictException(
-          'Refund request has already been credited',
-        );
-      }
-
-      const transaction = await this.ledgerService.postTransaction(
-        {
-          refundRequestId,
-          operationType: 'REFUND',
-          amount: decimalAmount,
-          operationKey,
-          postings,
-        },
-        manager,
-      );
-      await manager.query(
-        `UPDATE "refund_request"
-         SET "credited_at" = CURRENT_TIMESTAMP
-         WHERE "refund_request_id" = $1 AND "credited_at" IS NULL`,
-        [refundRequestId],
-      );
-      await this.auditService.record(
-        SYSTEM_ACTOR,
-        'WALLET_REFUND',
-        'Approved refund credited to wallet',
-        transaction.walletTransactionId,
-        manager,
-      );
-      return transaction;
-    });
+      },
+      manager,
+    );
+    await manager.query(
+      `UPDATE "refund_request"
+       SET "credited_at" = CURRENT_TIMESTAMP
+       WHERE "refund_request_id" = $1 AND "credited_at" IS NULL`,
+      [refundRequestId],
+    );
+    await this.auditService.record(
+      SYSTEM_ACTOR,
+      'WALLET_REFUND',
+      'Approved refund credited to wallet',
+      transaction.walletTransactionId,
+      manager,
+    );
+    return transaction;
   }
 
   private async requireWallet(walletId: string): Promise<Wallet> {
