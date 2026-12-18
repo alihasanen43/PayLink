@@ -2929,3 +2929,12 @@ Finish with a table of verified behavior, evidence/command, result, and remainin
 **Outcome:** Added `test:cov` targeting accounts, wallet, fees, and audit; updated CI to run only on pushes and pull requests to `main` with `npm ci`, lint, build, serialized tests, and coverage. Added the compiled TypeORM migration command used by Docker Compose, which previously referenced a missing npm script.
 
 **Rejected or fixed suggestions and reasons:** Rejected installing dependencies with a fallback to `npm install` in CI because the lockfile should be authoritative and reproducible; CI now requires `npm ci`. Kept PostgreSQL as the existing Docker smoke-test service rather than making unit tests depend on local database setup. Added no secrets or credentials to the workflow; only existing safe Compose defaults are used.
+## Phase 2 — Member 4 implementation session
+
+- Date: 2026-12-18
+- Author: Member 4 (team confirmation pending)
+- Tool: Codex
+- Prompt excerpt: "أنا member 4. أنا المسؤول عن member 4 أنا، تمام؟ عايزك بقى تعملي سكيمة نمشي عليها. أنت مسؤول عن كتابة الأكواد، وأنا يعني الحاجات اللي أنت مش عارف تعملها قولي أنا هعملها."
+- Context: Shared work distribution and the student brief.
+- Answer summary: Added a PostgreSQL event outbox and worker, notification retries, settlement comparison, API routes, tests, architecture documentation and a local rollback script.
+- Verdict: Pending Member 4 review. Build, lint and unit tests passed locally. Compose deployment and payment integration remain to be verified.
