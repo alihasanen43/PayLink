@@ -23,19 +23,22 @@ The quality analysis is in docs/architecture-quality.md.
 |---|---|
 | Strategy | src/fees/strategies |
 | Adapter and Factory | src/biller-integration |
-| State | Payment Processing, pending Member 3 integration |
-| Observer | src/events and the notification and reconciliation handlers |
+| State | `src/payment-processing/domain/payment-state.ts` and its exhaustive transition tests |
+| Chain of Responsibility | `src/payment-processing/fraud/fraud-chain.ts` and its independent rule tests |
+| Observer / transactional outbox | `src/events/event-bus.service.ts`, notification/reconciliation handlers, and `ReconciliationResultConsumer` |
 
 Add each team's actual refactoring prompt, answer, critique and final code
 references before submission. Review the pattern count with the team.
 
 ## Verification
 
-On 18 December 2026, the local build and lint passed. The Jest run passed
-28 suites and 169 tests. The domain coverage run reported 91.81% line
-coverage for the current configured scope. Payment Processing was absent
-from this checkout when measured. Rerun after integration and record the
-final results. The notification provider is simulated.
+The recorded 18 December 2026 baseline run passed the local build and lint,
+with 28 Jest suites and 169 tests passing and 91.81% line coverage for the
+then-configured domain scope. That run was recorded before Payment Processing
+was merged into this checkout, so it is historical evidence only. Rerun lint,
+build, the full Jest suite, domain coverage, and the PostgreSQL-backed Compose
+workflow against the consolidated project before submission. The notification
+provider is simulated.
 
 Add genuine TDD commit references, the eight hard-case test references,
 the ElectroCo change list, and final Compose and rollback results here.
@@ -50,7 +53,7 @@ within eight minutes.
 
 ## Submission checklist
 
-* Integrate payment events and reconciliation results with Member 3.
+* Verify payment-event publication and reconciliation-result consumption end to end with Member 3.
 * Collect each member's section, prompt-log entries and review evidence.
 * Run the complete pipeline and record the actual results.
 * Export the reviewed report as a PDF of at most 15 pages.

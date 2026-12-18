@@ -14,10 +14,12 @@
 
 ## Team integration
 
-1. Member 3 imports EventsModule and calls EventBus.publishPayment with the
-   payment transaction's manager. Agree on the reference, settlement date,
-   version and contact fields. Consume reconciliation results idempotently
-   through Payment Processing and Wallet.
+1. Integrated in the consolidated application: Member 3 imports EventsModule
+   and calls EventBus.publishPayment with the payment transaction manager. The
+   event snapshot carries the payment reference, biller code, settlement date,
+   state-history version and customer contact fields. Reconciliation results
+   are consumed idempotently through PaymentProcessing and Wallet. End-to-end
+   Compose verification remains outstanding.
 2. Run the full Compose stack with the biller overlay. Submit a settlement
    file after payment projections have caught up. Verify notification results,
    discrepancy reports and an unknown-payment resolution end to end.

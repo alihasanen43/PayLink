@@ -6,6 +6,7 @@ import { BillerCode } from '../dto/biller-code.enum';
 import { BillerInquiryRequest, BillerInquiryResult } from '../dto/biller-inquiry.dto';
 import { BillerPaymentRequest, BillerPaymentResult } from '../dto/biller-payment.dto';
 import { BillerConfigurationError, BillerProtocolError } from '../clients/biller-client.errors';
+import { BillerPaymentStatus } from '../clients/biller-client.interface';
 
 interface ElectroCoV2Response {
   status?: string;
@@ -67,6 +68,37 @@ export class ElectroCoAdapter extends BaseBillerClient {
     };
   }
 
+  async queryPaymentStatus(
+  paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  if (!paymentReference.trim()) {
+    throw new BillerProtocolError(
+      'ElectroCo status query requires a payment reference',
+      this.billerCode,
+    );
+  }
+
+  const payload = {
+    api_version: 2,
+    payment_ref: paymentReference,
+  };
+
+  const response = await this.queryStatusSafely(
+    () => this.postJson<ElectroCoV2Response>(
+      this.endpoint(
+        'ELECTROCO_BASE_URL',
+        'ELECTROCO_STATUS_PATH',
+        '/api/v2/payments/status',
+      ),
+      payload,
+      this.signatureHeader(payload),
+    ),
+  );
+
+  return response
+    ? this.normalizePaymentStatus(response.status)
+    : 'UNAVAILABLE';
+}
   private toPiasters(amountEgp: string): string {
     let amount: Decimal;
     try {

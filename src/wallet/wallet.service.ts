@@ -274,10 +274,11 @@ export class WalletService {
   async release(
     holdId: string,
     operationKey: string,
+    transactionManager?: EntityManager,
   ): Promise<WalletTransaction> {
     this.validateOperationKey(operationKey);
 
-    return this.dataSource.transaction(async (manager) => {
+    const execute = async (manager: EntityManager): Promise<WalletTransaction> => {
       const initialHold = await this.getHold(manager, holdId);
       const wallet = await this.lockWallet(manager, initialHold.walletId);
       const hold = await this.getHold(manager, holdId);
@@ -324,18 +325,23 @@ export class WalletService {
         manager,
       );
       return transaction;
-    });
+    };
+
+    return transactionManager
+      ? execute(transactionManager)
+      : this.dataSource.transaction(execute);
   }
 
   async confirmCharge(
     holdId: string,
     feeAmount: Decimal | string,
     operationKey: string,
+    transactionManager?: EntityManager,
   ): Promise<WalletTransaction> {
     const fee = this.toNonNegativeDecimal(feeAmount, 'fee amount');
     this.validateOperationKey(operationKey);
 
-    return this.dataSource.transaction(async (manager) => {
+    const execute = async (manager: EntityManager): Promise<WalletTransaction> => {
       const initialHold = await this.getHold(manager, holdId);
       if (fee.greaterThan(initialHold.amount)) {
         throw new ConflictException('Fee cannot exceed the held payment amount');
@@ -477,7 +483,11 @@ export class WalletService {
         );
       }
       return transaction;
-    });
+    };
+
+    return transactionManager
+      ? execute(transactionManager)
+      : this.dataSource.transaction(execute);
   }
 
   async refund(

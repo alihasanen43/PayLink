@@ -4,6 +4,7 @@ import { BillerCode } from '../dto/biller-code.enum';
 import { BillerInquiryRequest, BillerInquiryResult } from '../dto/biller-inquiry.dto';
 import { BillerPaymentRequest, BillerPaymentResult } from '../dto/biller-payment.dto';
 import { BillerProtocolError } from '../clients/biller-client.errors';
+import { BillerPaymentStatus } from '../clients/biller-client.interface';
 
 @Injectable()
 export class AquaCoAdapter extends BaseBillerClient {
@@ -49,6 +50,42 @@ export class AquaCoAdapter extends BaseBillerClient {
     };
   }
 
+  async queryPaymentStatus(
+  paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  if (!paymentReference.trim()) {
+    throw new BillerProtocolError(
+      'AquaCo status query requires a payment reference',
+      this.billerCode,
+    );
+  }
+
+  const xml = this.createSoapEnvelope(
+    'PaymentStatusRequest',
+    paymentReference,
+    'PAYMENT_STATUS',
+    { PaymentReference: paymentReference },
+  );
+
+  const responseXml = await this.queryStatusSafely(
+    () => this.postXml(
+      this.endpoint(
+        'AQUACO_BASE_URL',
+        'AQUACO_STATUS_PATH',
+        '/soap/payment-status',
+      ),
+      xml,
+      {
+        SOAPAction:
+          process.env.AQUACO_STATUS_SOAP_ACTION || 'PaymentStatus',
+      },
+    ),
+  );
+
+  return responseXml
+    ? this.normalizePaymentStatus(this.readTag(responseXml, 'Status'))
+    : 'UNAVAILABLE';
+}
   private createSoapEnvelope(
     operation: string,
     reference: string,

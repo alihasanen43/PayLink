@@ -11,13 +11,13 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "lint": "eslint src tests",
-    "test": "jest",
-    "test:cov": "jest --coverage",
+    "test": "node scripts/run-jest-with-postgres.cjs",
+    "test:cov": "node scripts/run-jest-with-postgres.cjs --coverage",
     "migration:run": "npm run build && typeorm migration:run -d dist/database/data-source.js",
     "migration:run:compiled": "typeorm migration:run -d dist/database/data-source.js",
     "migration:show": "npm run build && typeorm migration:show -d dist/database/data-source.js",
     "migration:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js",
-    "test:cov:domain": "jest --config jest.domain-coverage.config.json --coverage"
+    "test:cov:domain": "node scripts/run-jest-with-postgres.cjs --config jest.domain-coverage.config.json --coverage"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.14",

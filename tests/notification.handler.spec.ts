@@ -28,6 +28,24 @@ describe('notification retries', () => {
       ['PUSH', 'DELIVERED', 1]);
   });
 
+  it('sends a failure notification for a payment that reached the final Refunded state', async () => {
+    const sent: Array<{ message: string; channel: string }> = [];
+    const query = jest.fn(async (sql: string, args?: unknown[]) => {
+      if (sql.includes('INSERT INTO notification (')) {
+        return [{ notification_id: String(args?.[2]), status: 'PENDING' }];
+      }
+      return [];
+    });
+    const db = { query, transaction: async (fn: (manager: { query: typeof query }) => Promise<void>) => fn({ query }) };
+    const provider = { send: jest.fn(async (delivery: { message: string; channel: string }) => { sent.push(delivery); }) };
+    const handler = new NotificationHandler(db as unknown as DataSource, provider as unknown as NotificationProvider);
+
+    await handler.handle('refunded-event', { ...payload, status: 'Refunded' }, 1);
+
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent[0].message).toBe('Payment r1 failed.');
+  });
+
   it('skips notifications already delivered on a replay', async () => {
     const db = { query: jest.fn(async () => [{ notification_id: 'id', status: 'DELIVERED' }]) };
     const provider = { send: jest.fn() };

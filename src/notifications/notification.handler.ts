@@ -9,7 +9,7 @@ export class NotificationHandler {
 
   async handle(key: string, payload: Record<string, unknown>, attempt: number): Promise<void> {
     const event = payload as unknown as PaymentEvent;
-    if (event.status !== 'Completed' && event.status !== 'Failed') return;
+    if (event.status !== 'Completed' && event.status !== 'Failed' && event.status !== 'Refunded') return;
     const message = event.status === 'Completed'
       ? `Payment ${event.reference} completed.`
       : `Payment ${event.reference} failed.`;

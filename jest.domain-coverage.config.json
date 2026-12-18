@@ -29,6 +29,9 @@
   "coverageThreshold": {
     "global": {
       "lines": 71
+    },
+    "./src/payment-processing/": {
+      "lines": 70
     }
   }
 }

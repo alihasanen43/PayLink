@@ -41,9 +41,14 @@ can be requested after delayed payment events arrive.
 
 ## Events and delivery
 
-Payment Processing publishes versioned payment snapshots using
-EventBus.publishPayment. Completed and failed payments generate SMS and
-push notifications, plus email when a destination is supplied. A failed
+Payment Processing now publishes versioned payment snapshots using
+`EventBus.publishPayment` in the same database transaction as the payment-state
+change. The projection records the biller code, payment reference, bill amount,
+Cairo business date, customer contact details and a monotonically increasing
+state-history version. Completed payments generate completion notifications. Payments that reach the final
+`Refunded` state generate failure notifications, plus email when a destination is
+supplied. `Unknown` and `Rejected` events are retained in the reconciliation
+projection but do not trigger these customer notifications. A failed
 delivery is retried three times after the initial attempt. Set
 NOTIFICATION_SIMULATE_FAILURE=SMS on the worker to exercise the local
 failure path. The included provider simulates delivery and sends no real
@@ -51,13 +56,14 @@ messages.
 
 The worker compares settlement amounts exactly, reports duplicate lines,
 unknown references, amount and status differences, and missing completed
-payments. It writes resolution candidates for unknown payments to the
-outbox. Payment Processing must consume those candidates idempotently and
-perform financial changes through Wallet. The public result reader currently
-returns unacknowledged candidates. Member 3 should call
-EventBus.acknowledgeReconciliationResult with the same transaction manager
-after applying a result. Concurrent consumers must serialize processing of
-each payment. Retention still needs a team decision.
+payments. For Unknown payments it writes resolution candidates to the
+`reconciliation.result` outbox. `ReconciliationResultConsumer` in
+Payment Processing polls unacknowledged candidates, applies `RECEIVED` or
+`NOT_RECEIVED` through `PaymentsService.applyBillerOutcome`, and acknowledges
+a result only after the payment/wallet operation succeeds. Payment-row locking,
+state guards and wallet operation keys protect against duplicate or concurrent
+processing. An unacknowledged result is retried on a later poll. Retention
+policy still needs a team decision.
 
 ## Observer pattern
 
@@ -66,3 +72,5 @@ Notifications and Reconciliation independently react to payment updates.
 Settlement arrival triggers reconciliation. This keeps the publisher free
 of delivery and comparison details. See src/events/event-bus.service.ts
 and the two handlers for the implementation.
+
+The real biller status-query adapter remains a separate Member 2 dependency; `BILLER_STATUS_PORT` currently reports `UNAVAILABLE` until the team defines the biller-specific query contract.
