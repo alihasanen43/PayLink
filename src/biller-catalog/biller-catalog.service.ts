@@ -1,11 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  NotFoundException,
   Injectable,
 } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { isValidBillerServiceAmountRange } from './domain/biller-service.validation';
-
 import { Biller } from './entities/biller.entity';
 import { Service } from './entities/service.entity';
 import { BillerService } from './entities/biller-service.entity';
@@ -44,6 +44,17 @@ export interface AddServiceToBillerInput {
   maximumAmount: number;
   serviceStatus: string;
 }
+
+export type UpdateBillerInput = Partial<
+  Pick<
+    Biller,
+    'billerName' | 'protocol' | 'messageFormat' | 'integrationVersion'
+  >
+>;
+
+export type UpdateServiceInput = Partial<
+  Pick<Service, 'serviceName' | 'serviceType'>
+>;
 
 @Injectable()
 export class BillerCatalogService {
@@ -116,4 +127,78 @@ export class BillerCatalogService {
 
     return (driverError.code === '23505' && driverError.constraint === constraint);
   }
+  async listActiveBillers(): Promise<Biller[]> {
+    return this.dataSource.getRepository(Biller).find({
+        where: { billerStatus: 'ACTIVE' },
+        order: { billerName: 'ASC' },
+    });
+   }
+   async listActiveBillerServices(billerId: string,): Promise<BillerService[]> {
+    return this.dataSource.getRepository(BillerService).find({
+        where: {
+        billerId,
+        serviceStatus: 'ACTIVE',
+        biller: { billerStatus: 'ACTIVE' },
+        service: { serviceStatus: 'ACTIVE' },
+        },
+        relations: {
+        biller: true,
+        service: true,
+        },
+        order: {
+        service: { serviceName: 'ASC' },
+        },
+    });
+ }
+    async updateBiller(billerId: string, input: UpdateBillerInput,): Promise<Biller> {
+            const repository = this.dataSource.getRepository(Biller);
+            const biller = await repository.findOneBy({ billerId });
+
+            if(!biller) 
+                throw new NotFoundException('Biller not found');
+            
+
+            Object.assign(biller, input);
+
+            return this.saveWithConflictHandling(() => repository.save(biller), 'UQ_biller_name', 'A biller with this name already exists',);
+        }
+
+  async disableBiller(billerId: string): Promise<Biller> {
+        const repository = this.dataSource.getRepository(Biller);
+        const biller = await repository.findOneBy({ billerId });
+
+        if(!biller) 
+            throw new NotFoundException('Biller not found');
+        
+
+        biller.billerStatus = 'DISABLED';
+
+        return repository.save(biller);
+    }
+
+    async updateService(serviceId: string, input: UpdateServiceInput,): Promise<Service> {
+        const repository = this.dataSource.getRepository(Service);
+        const service = await repository.findOneBy({ serviceId });
+
+        if(!service) 
+            throw new NotFoundException('Service not found');
+        
+
+        Object.assign(service, input);
+
+        return this.saveWithConflictHandling(() => repository.save(service), 'UQ_service_type', 'A service with this type already exists',);
+    }
+
+    async disableService(serviceId: string): Promise<Service> {
+        const repository = this.dataSource.getRepository(Service);
+        const service = await repository.findOneBy({ serviceId });
+
+        if(!service) 
+            throw new NotFoundException('Service not found');
+        
+
+        service.serviceStatus = 'DISABLED';
+
+        return repository.save(service);
+    }
 }

@@ -6,6 +6,10 @@ import {
   Unique,
 } from 'typeorm';
 
+import { JoinColumn, ManyToOne } from 'typeorm';
+import { Biller } from './biller.entity';
+import { Service } from './service.entity';
+
 @Entity({ name: 'biller_service' })
 @Unique('UQ_biller_service_pair', ['billerId', 'serviceId'])
 @Check(
@@ -56,4 +60,12 @@ export class BillerService {
 
   @Column({ name: 'service_status', type: 'varchar', length: 30 })
   serviceStatus!: string;
+
+  @ManyToOne(() => Biller, { nullable: false })
+  @JoinColumn({ name: 'biller_id' })
+  biller!: Biller;
+
+  @ManyToOne(() => Service, { nullable: false })
+  @JoinColumn({ name: 'service_id' })
+  service!: Service;
 }
