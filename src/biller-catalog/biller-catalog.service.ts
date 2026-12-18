@@ -4,6 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { isValidBillerServiceAmountRange } from './domain/biller-service.validation';
 
 import { Biller } from './entities/biller.entity';
 import { Service } from './entities/service.entity';
@@ -74,48 +75,24 @@ export class BillerCatalogService {
   async addServiceToBiller(
     input: AddServiceToBillerInput,
   ): Promise<BillerService> {
-    this.validateAmountRange(
-      input.minimumAmount,
-      input.maximumAmount,
-    );
+    if (!isValidBillerServiceAmountRange(input.minimumAmount, input.maximumAmount,)) {
+        throw new BadRequestException('Invalid service amount range',);
+        }
 
     const repository = this.dataSource.getRepository(BillerService);
     const billerService = repository.create(input);
 
     try {
       return await repository.save(billerService);
-    } catch (error: unknown) {
-      if (
-        this.isUniqueConstraintViolation(
-          error,
-          'UQ_biller_service_pair',
-        )
-      ) {
-        throw new ConflictException(
-          'This service is already associated with this biller',
-        );
-      }
-
+    } 
+    catch (error: unknown) {
+      if(this.isUniqueConstraintViolation(error, 'UQ_biller_service_pair',)) 
+        throw new ConflictException('This service is already associated with this biller',);
+      
       throw error;
     }
   }
 
-  private validateAmountRange(
-    minimumAmount: number,
-    maximumAmount: number,
-  ): void {
-    if (
-      !Number.isFinite(minimumAmount) ||
-      !Number.isFinite(maximumAmount) ||
-      minimumAmount < 0 ||
-      maximumAmount <= 0 ||
-      maximumAmount < minimumAmount
-    ) {
-      throw new BadRequestException(
-        'Invalid service amount range',
-      );
-    }
-  }
 
   private isUniqueConstraintViolation(
     error: unknown,
