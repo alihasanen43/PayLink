@@ -3,6 +3,8 @@ import {
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { AccountsController } from '../src/accounts/accounts.controller';
 import { AdminApiKeyGuard } from '../src/accounts/admin-api-key.guard';
 
 describe('AdminApiKeyGuard', () => {
@@ -51,5 +53,17 @@ describe('AdminApiKeyGuard', () => {
     expect(() => new AdminApiKeyGuard().canActivate(contextWithKey('any-key'))).toThrow(
       InternalServerErrorException,
     );
+  });
+
+  it('protects both agent creation and verification routes', () => {
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        AccountsController.prototype.createAgent,
+      ),
+    ).toContain(AdminApiKeyGuard);
+    expect(
+      Reflect.getMetadata(GUARDS_METADATA, AccountsController.prototype.verify),
+    ).toContain(AdminApiKeyGuard);
   });
 });

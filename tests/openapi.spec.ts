@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AccountsController } from '../src/accounts/accounts.controller';
 import { AccountsService } from '../src/accounts/accounts.service';
+import { AdminApiKeyGuard } from '../src/accounts/admin-api-key.guard';
 import { setupSwagger } from '../src/openapi';
 import { FeeCalculatorService } from '../src/fees/fee-calculator.service';
 import { FeesController } from '../src/fees/fees.controller';
@@ -16,6 +17,7 @@ import { WalletService } from '../src/wallet/wallet.service';
     { provide: AccountsService, useValue: {} },
     { provide: WalletService, useValue: {} },
     { provide: FeeCalculatorService, useValue: {} },
+    AdminApiKeyGuard,
   ],
 })
 class OpenApiTestModule {}
