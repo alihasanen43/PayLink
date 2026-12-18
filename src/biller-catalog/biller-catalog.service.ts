@@ -2,14 +2,13 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { Biller } from './entities/biller.entity';
 
-export type CreateBillerInput = Pick<
-  Biller,
-  | 'billerName'
-  | 'protocol'
-  | 'messageFormat'
-  | 'integrationVersion'
-  | 'billerStatus'
->;
+export interface CreateBillerInput {
+  billerName: string;
+  protocol: string;
+  messageFormat: string;
+  integrationVersion: string;
+  billerStatus: string;
+}
 
 @Injectable()
 export class BillerCatalogService {
