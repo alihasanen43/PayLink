@@ -18,7 +18,6 @@ import { WalletService } from '../src/wallet/wallet.service';
 interface BillableServiceFixture {
   billerId: string;
   billerServiceId: string;
-  feeRuleId: string;
 }
 
 interface WalletFixture {
@@ -121,13 +120,9 @@ describePostgres('PostgreSQL financial hard cases', () => {
       `,
       [biller.billerId, service.serviceId, `TEST_${suffix}`],
     );
-    const feeRuleId = await createFixedFeeRule(
-      billerService.billerServiceId,
-    );
     return {
       billerId: biller.billerId,
       billerServiceId: billerService.billerServiceId,
-      feeRuleId,
     };
   };
 
@@ -231,6 +226,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('releases a rejected-payment hold and balances its wallet ledger entries', async () => {
     const billable = await createBillerService();
+    const feeRuleId = await createFixedFeeRule(billable.billerServiceId);
     const customer = await createWallet();
     await walletService.topUp(
       customer.walletId,
@@ -242,7 +238,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
       customerUserId: customer.userId,
       walletId: customer.walletId,
       billerServiceId: billable.billerServiceId,
-      feeRuleId: billable.feeRuleId,
+      feeRuleId,
       billAmount: '97.50',
       paymentState: 'FAILED',
     });
@@ -278,11 +274,11 @@ describePostgres('PostgreSQL financial hard cases', () => {
         FROM "ledger_entry" le
         JOIN "wallet_transaction" wt
           ON wt."wallet_transaction_id" = le."wallet_transaction_id"
-        WHERE wt."payment_id" = $1
+        WHERE (wt."payment_id" = $1 OR wt."hold_id" = $3)
           AND le."wallet_id" = $2
         GROUP BY le."balance_bucket"
       `,
-      [paymentId, customer.walletId],
+      [paymentId, customer.walletId, hold.holdId],
     );
 
     expect(savedHold.holdStatus).toBe('RELEASED');
@@ -296,6 +292,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('allows exactly one of two concurrent 352.50 holds against 500.00 on PostgreSQL', async () => {
     const billable = await createBillerService();
+    const feeRuleId = await createFixedFeeRule(billable.billerServiceId);
     const customer = await createWallet();
     await walletService.topUp(
       customer.walletId,
@@ -309,7 +306,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
           customerUserId: customer.userId,
           walletId: customer.walletId,
           billerServiceId: billable.billerServiceId,
-          feeRuleId: billable.feeRuleId,
+          feeRuleId,
           billAmount: '350.00',
           serviceFee: '2.50',
         }),
@@ -345,6 +342,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('waives the fee on both promotion boundary dates but not the following day', async () => {
     const billable = await createBillerService();
+    await createFixedFeeRule(billable.billerServiceId);
     const startsAt = new Date('2026-12-17T00:00:00.000Z');
     const endsAt = new Date('2026-12-18T23:59:59.999Z');
     await database.query(
@@ -385,12 +383,11 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('quotes a new biller after inserting only its fee_rule row', async () => {
     const billerService = await createBillerService();
-    const newFeeRuleId = await createFixedFeeRule(
+    await createFixedFeeRule(
       billerService.billerServiceId,
       '7.25',
     );
 
-    expect(newFeeRuleId).not.toBe(billerService.feeRuleId);
     await expect(
       feeCalculator.quote(
         billerService.billerServiceId,
@@ -406,6 +403,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('calculates the seeded 40 percent commission for an eligible agent payment', async () => {
     const billable = await createBillerService();
+    const feeRuleId = await createFixedFeeRule(billable.billerServiceId);
     const customer = await createWallet();
     const agent = await createWallet('AGENT');
     const paymentId = await createPayment({
@@ -413,7 +411,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
       walletId: customer.walletId,
       agentUserId: agent.userId,
       billerServiceId: billable.billerServiceId,
-      feeRuleId: billable.feeRuleId,
+      feeRuleId,
       billAmount: '10.00',
       serviceFee: '2.50',
       paymentState: 'COMPLETED',
@@ -433,6 +431,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
 
   it('sums only completed payments within the requested UTC day', async () => {
     const billable = await createBillerService();
+    const feeRuleId = await createFixedFeeRule(billable.billerServiceId);
     const customer = await createWallet();
     await Promise.all(
       [
@@ -446,7 +445,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
           customerUserId: customer.userId,
           walletId: customer.walletId,
           billerServiceId: billable.billerServiceId,
-          feeRuleId: billable.feeRuleId,
+          feeRuleId,
           billAmount: amount,
           serviceFee: '0.00',
           paymentState: state,
@@ -481,7 +480,11 @@ describePostgres('PostgreSQL financial hard cases', () => {
         FROM "payment_limit_config" plc
         JOIN "verification_level" vl
           ON vl."verification_level_id" = plc."verification_level_id"
-        WHERE plc."is_active" = TRUE
+        WHERE plc."effective_from" <= TIMESTAMP '2026-12-17 00:00:00'
+          AND (
+            plc."effective_to" IS NULL
+            OR plc."effective_to" >= TIMESTAMP '2026-12-17 00:00:00'
+          )
         ORDER BY vl."level_name"
       `,
     );

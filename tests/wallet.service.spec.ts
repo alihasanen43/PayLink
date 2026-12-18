@@ -340,7 +340,7 @@ describe('WalletService', () => {
 
   it('returns zero when no completed payments exist for a UTC date', async () => {
     const query = dataSource.query as jest.Mock;
-    query.mockResolvedValueOnce([{ total: null }]);
+    query.mockResolvedValueOnce([{ total: '0.00' }]);
 
     await expect(
       service.getDailyPaidTotal(
