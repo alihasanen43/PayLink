@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { setupSwagger } from './openapi';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -24,14 +24,7 @@ async function bootstrap(): Promise<void> {
       process.env.NODE_ENV !== 'production');
 
   if (swaggerEnabled) {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('PayLink API')
-      .setDescription('Bill-payment and digital-wallet backend API.')
-      .setVersion('0.1.0')
-      .build();
-
-    const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api', app, swaggerDocument);
+    setupSwagger(app);
   }
 
   const port = Number(process.env.PORT ?? 3000);

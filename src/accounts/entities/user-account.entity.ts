@@ -43,7 +43,12 @@ export class UserAccount {
   @Column({ name: 'phone', type: 'varchar', length: 32, unique: true })
   phone!: string;
 
-  @Column({ name: 'password_hash', type: 'varchar', length: 255 })
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+    select: false,
+  })
   passwordHash!: string;
 
   @Column({ name: 'account_status', type: 'varchar', length: 20 })
