@@ -2929,3 +2929,13 @@ Finish with a table of verified behavior, evidence/command, result, and remainin
 **Outcome:** Added `test:cov` targeting accounts, wallet, fees, and audit; updated CI to run only on pushes and pull requests to `main` with `npm ci`, lint, build, serialized tests, and coverage. Added the compiled TypeORM migration command used by Docker Compose, which previously referenced a missing npm script.
 
 **Rejected or fixed suggestions and reasons:** Rejected installing dependencies with a fallback to `npm install` in CI because the lockfile should be authoritative and reproducible; CI now requires `npm ci`. Kept PostgreSQL as the existing Docker smoke-test service rather than making unit tests depend on local database setup. Added no secrets or credentials to the workflow; only existing safe Compose defaults are used.
+
+---
+
+### T1 Account Registration, Admin Routes, and OpenAPI
+
+**Prompt summary:** Integrate the existing account registration flow with the current `main`, add an environment-key guard for agent creation and verification upgrades, and verify that the Member 1 routes appear in Swagger at `/api-docs`.
+
+**Outcome:** Added guarded `POST /accounts/agents` and `PATCH /accounts/:id/verify` routes, documented `ADMIN_API_KEY` without committing a value, and added tests for accepted/rejected keys and the generated OpenAPI route list. The earlier account service and its unit tests were transferred from the pre-existing uncommitted worktree; their history was not rewritten. The branch’s test-first commits cover the newly added guard and OpenAPI behavior.
+
+**Rejected or fixed suggestions and reasons:** Rejected allowing callers to create AGENT accounts through the public registration route because that would bypass trusted authorization. Rejected a default API key because a committed default could grant access; the guard fails closed when `ADMIN_API_KEY` is unset. Rejected trusting caller-supplied actor permissions because request data is not an authorization source. No key value or credential was added to the repository.
