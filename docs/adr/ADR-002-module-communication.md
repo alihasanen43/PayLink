@@ -46,9 +46,22 @@ Notifications and Reconciliation are the main parts that will use this style (as
 
 Messages can be delivered more than once, so consumers must handle duplicates safely, we also need a reliable way to save and publish events and to retry messages that fail.
 
-## What we have not chosen yet
+## Implementation
 
-- The message broker or event-bus product.
-- Whether we use a separate service for each of Notifications and Reconciliation, or another equivalent service split.
-- The final event formats and versioning rules.
-- The retry and dead-letter setup, and whether to use a transactional outbox.
+PostgreSQL stores an outbox and a job per subscriber. The app publishes events
+and a separate Compose worker processes notification and reconciliation jobs.
+The publisher can use the owning transaction's manager. Jobs use leases and
+retry up to four attempts including the initial attempt. Exhausted jobs remain
+failed for investigation. Consumers use stable event keys and payment versions.
+
+Payment Processing should publish payment.updated using EventBus.publishPayment
+in the payment transaction. Reconciliation owns its projection and emits
+reconciliation.result into the outbox. Payment Processing can read results
+through EventBus.reconciliationResults and must apply them idempotently through
+its own state and wallet services. The consumer and acknowledgement policy
+remain to be integrated by Member 3.
+
+The notification provider is a local simulator. External delivery adapters
+and provider-side idempotency remain future integration work. The worker is
+at-least-once and providers must honor the supplied idempotency key to prevent
+a repeat send after a crash.

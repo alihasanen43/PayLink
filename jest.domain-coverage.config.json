@@ -12,6 +12,8 @@
     "src/biller-integration/**/*.ts",
     "src/biller-catalog/**/*.ts",
     "src/payment-processing/**/*.ts",
+    "src/reconciliation/compare-settlement.ts",
+    "src/notifications/notification.handler.ts",
     "!**/*.controller.ts",
     "!**/*.dto.ts",
     "!**/*.entity.ts",

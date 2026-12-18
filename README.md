@@ -83,6 +83,9 @@ node scripts/biller-mock-contract-smoke.cjs --slow
 
 If you override `ELECTROCO_API_SECRET` in your Compose `.env`, set the same value in the PowerShell environment before running the smoke script. The TopUpNet final callback is intentionally not asserted yet because the PayLink callback receiver is part of the upcoming Payment Processing work.
 
+## Notifications and reconciliation
+
+See [Member 4 delivery plan](docs/member-4-plan.md), [module operation](docs/notifications-reconciliation.md) and [architecture quality analysis](docs/architecture-quality.md). The Compose stack includes a separate event worker. Payment event integration and real notification delivery still require team coordination.
 ## Member 1: accounts and wallet API
 
 The accounts API registers BASIC customer accounts and initializes their EGP
