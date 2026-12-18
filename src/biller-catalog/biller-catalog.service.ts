@@ -9,6 +9,17 @@ import { isValidBillerServiceAmountRange } from './domain/biller-service.validat
 import { Biller } from './entities/biller.entity';
 import { Service } from './entities/service.entity';
 import { BillerService } from './entities/biller-service.entity';
+import { ServiceInputField } from './entities/service-input-field.entity';
+
+export interface CreateServiceInputFieldInput {
+  billerServiceId: string;
+  fieldKey: string;
+  fieldLabel: string;
+  dataType: string;
+  isRequired: boolean;
+  validationRule?: string | null;
+  displayOrder: number;
+}
 
 export interface CreateBillerInput {
   billerName: string;
@@ -93,23 +104,29 @@ export class BillerCatalogService {
     }
   }
 
+  async createServiceInputField(input: CreateServiceInputFieldInput,): Promise<ServiceInputField> {
+    const repository = this.dataSource.getRepository(ServiceInputField);
+    const inputField = repository.create(input);
 
-  private isUniqueConstraintViolation(
-    error: unknown,
-    constraint: string,
-  ): boolean {
-    if (!(error instanceof QueryFailedError)) {
-      return false;
+    return repository.save(inputField);
     }
+
+    async getServiceInputFields(billerServiceId: string,): Promise<ServiceInputField[]> {
+    const repository = this.dataSource.getRepository(ServiceInputField);
+
+    return repository.find({ where: { billerServiceId }, order: { displayOrder: 'ASC' }, });
+    }
+
+  private isUniqueConstraintViolation(error: unknown, constraint: string,): boolean {
+    if (!(error instanceof QueryFailedError)) 
+      return false;
+    
 
     const driverError = error.driverError as {
       code?: string;
       constraint?: string;
     };
 
-    return (
-      driverError.code === '23505' &&
-      driverError.constraint === constraint
-    );
+    return (driverError.code === '23505' && driverError.constraint === constraint);
   }
 }

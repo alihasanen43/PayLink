@@ -15,6 +15,8 @@ import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity'
 import { Biller } from '../biller-catalog/entities/biller.entity';
 import { Service } from '../biller-catalog/entities/service.entity';
 import { BillerService } from '../biller-catalog/entities/biller-service.entity';
+import { ServiceInputField } from '../biller-catalog/entities/service-input-field.entity';
+import { CreateServiceInputFieldTable1797521100000 } from './migrations/1797521100000-create-service-input-field-table';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
@@ -39,6 +41,7 @@ const dataSource = new DataSource({
     Biller,
     BillerService,
     Service,
+    ServiceInputField,
     Commission,
     CommissionRule,
     Wallet,
@@ -57,6 +60,7 @@ const dataSource = new DataSource({
     AddTopUpAuditAndMoneyPrecision1797520800000,
     CreateCommissionTables1797520900000,
     CreateFeeConfigurationTables1797521000000,
+    CreateServiceInputFieldTable1797521100000,
   ],
   synchronize: false,
 });
