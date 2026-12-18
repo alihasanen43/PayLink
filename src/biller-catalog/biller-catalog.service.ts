@@ -53,34 +53,14 @@ export class BillerCatalogService {
     const repository = this.dataSource.getRepository(Biller);
     const biller = repository.create(input);
 
-    try {
-      return await repository.save(biller);
-    } catch (error: unknown) {
-      if (this.isUniqueConstraintViolation(error, 'UQ_biller_name')) {
-        throw new ConflictException(
-          'A biller with this name already exists',
-        );
-      }
-
-      throw error;
-    }
+    return this.saveWithConflictHandling(() => repository.save(biller), 'UQ_biller_name', 'A biller with this name already exists',);
   }
 
   async createService(input: CreateServiceInput): Promise<Service> {
     const repository = this.dataSource.getRepository(Service);
     const service = repository.create(input);
 
-    try {
-      return await repository.save(service);
-    } catch (error: unknown) {
-      if (this.isUniqueConstraintViolation(error, 'UQ_service_type')) {
-        throw new ConflictException(
-          'A service with this type already exists',
-        );
-      }
-
-      throw error;
-    }
+    return this.saveWithConflictHandling(() => repository.save(service), 'UQ_service_type', 'A service with this type already exists',);
   }
 
   async addServiceToBiller(
@@ -93,16 +73,23 @@ export class BillerCatalogService {
     const repository = this.dataSource.getRepository(BillerService);
     const billerService = repository.create(input);
 
-    try {
-      return await repository.save(billerService);
-    } 
-    catch (error: unknown) {
-      if(this.isUniqueConstraintViolation(error, 'UQ_biller_service_pair',)) 
-        throw new ConflictException('This service is already associated with this biller',);
-      
-      throw error;
-    }
+    return this.saveWithConflictHandling(() => repository.save(billerService), 'UQ_biller_service_pair', 'This service is already associated with this biller',);
   }
+  private async saveWithConflictHandling<T>(
+    save: () => Promise<T>,
+    constraint: string,
+    conflictMessage: string,
+    ): Promise<T> {
+    try {
+        return await save();
+    } catch (error: unknown) {
+        if (this.isUniqueConstraintViolation(error, constraint)) {
+        throw new ConflictException(conflictMessage);
+        }
+
+        throw error;
+    }
+   }
 
   async createServiceInputField(input: CreateServiceInputFieldInput,): Promise<ServiceInputField> {
     const repository = this.dataSource.getRepository(ServiceInputField);
