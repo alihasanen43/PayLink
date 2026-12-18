@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Inject,
+  InternalServerErrorException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -140,6 +141,43 @@ export class WalletService {
   async getBalance(walletId: string): Promise<{ available: Decimal; held: Decimal }> {
     await this.requireWallet(walletId);
     return this.ledgerService.getBalance(walletId);
+  }
+
+  async getDailyPaidTotal(walletId: string, date: Date): Promise<Decimal> {
+    if (!walletId) {
+      throw new BadRequestException('walletId is required');
+    }
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+      throw new BadRequestException('date must be a valid Date');
+    }
+
+    const startOfDay = new Date(
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+    );
+    const startOfNextDay = new Date(
+      Date.UTC(
+        date.getUTCFullYear(),
+        date.getUTCMonth(),
+        date.getUTCDate() + 1,
+      ),
+    );
+    const [row] = await this.dataSource.query<{ total: string }[]>(
+      `
+        SELECT COALESCE(SUM("total_amount"), 0)::text AS "total"
+        FROM "payment"
+        WHERE "funding_wallet_id" = $1
+          AND "payment_state" = 'COMPLETED'
+          AND "completed_at" >= $2
+          AND "completed_at" < $3
+      `,
+      [walletId, startOfDay, startOfNextDay],
+    );
+    if (!row) {
+      throw new InternalServerErrorException(
+        'Daily paid total query returned no result',
+      );
+    }
+    return new Decimal(row.total);
   }
 
   async getTransactions(

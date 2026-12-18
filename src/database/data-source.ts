@@ -17,6 +17,7 @@ import { Service } from '../biller-catalog/entities/service.entity';
 import { BillerService } from '../biller-catalog/entities/biller-service.entity';
 import { ServiceInputField } from '../biller-catalog/entities/service-input-field.entity';
 import { CreateServiceInputFieldTable1797521100000 } from './migrations/1797521100000-create-service-input-field-table';
+import { SeedFinancialConfiguration1797521200000 } from './migrations/1797521200000-seed-financial-configuration';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
@@ -61,6 +62,7 @@ const dataSource = new DataSource({
     CreateCommissionTables1797520900000,
     CreateFeeConfigurationTables1797521000000,
     CreateServiceInputFieldTable1797521100000,
+    SeedFinancialConfiguration1797521200000,
   ],
   synchronize: false,
 });
