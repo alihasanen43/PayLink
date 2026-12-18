@@ -1,0 +1,32 @@
+{
+  "preset": "ts-jest",
+  "testEnvironment": "node",
+  "roots": [
+    "<rootDir>/tests"
+  ],
+  "testRegex": ".*\\.spec\\.ts$",
+  "collectCoverageFrom": [
+    "src/accounts/**/*.ts",
+    "src/wallet/**/*.ts",
+    "src/fees/**/*.ts",
+    "src/biller-integration/**/*.ts",
+    "src/biller-catalog/**/*.ts",
+    "src/payment-processing/**/*.ts",
+    "!**/*.controller.ts",
+    "!**/*.dto.ts",
+    "!**/*.entity.ts",
+    "!**/*.module.ts",
+    "!**/*.interface.ts",
+    "!src/**/*.spec.ts"
+  ],
+  "coverageDirectory": "coverage/domain-logic",
+  "coverageReporters": [
+    "text",
+    "lcov"
+  ],
+  "coverageThreshold": {
+    "global": {
+      "lines": 71
+    }
+  }
+}
