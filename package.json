@@ -12,6 +12,7 @@
     "start": "node dist/main.js",
     "lint": "eslint src tests",
     "test": "jest",
+    "test:postgres": "node -e \"if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }\" && jest --runInBand --runTestsByPath tests/postgres-hard-cases.integration.spec.ts",
     "test:cov": "jest --coverage",
     "migration:run": "npm run build && typeorm migration:run -d dist/database/data-source.js",
     "migration:run:compiled": "typeorm migration:run -d dist/database/data-source.js",

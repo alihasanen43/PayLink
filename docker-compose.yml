@@ -15,6 +15,23 @@ services:
       timeout: 5s
       retries: 10
 
+  postgres-test:
+    image: postgres:16-alpine
+    profiles: ["integration"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_TEST_USER:-paylink}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-paylink_dev_password}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-paylink_test}
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-54329}:5432"
+    volumes:
+      - postgres-test-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   app:
     image: paylink:${PAYLINK_IMAGE_TAG:-local}
     build: .
@@ -46,3 +63,4 @@ services:
 
 volumes:
   pgdata:
+  postgres-test-data:

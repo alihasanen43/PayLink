@@ -1,5 +1,10 @@
 import 'reflect-metadata';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { DataSource, EntityManager, EntityTarget } from 'typeorm';
 import { AuditActor, AuditService } from '../src/audit/audit.service';
@@ -40,14 +45,25 @@ describe('WalletService', () => {
   let transactions: WalletTransaction[];
   let auditCalls: Array<{ action: string; manager?: EntityManager }>;
   let transactionManagers: EntityManager[];
-  let payments: Map<string, { funding_wallet_id: string; total_amount: string }>;
+  let payments: Map<
+    string,
+    {
+      funding_wallet_id: string;
+      total_amount: string;
+      customer_user_id: string;
+    }
+  >;
   let refundRequests: Map<
     string,
     {
+      requested_amount: string;
       credit_wallet_id: string | null;
       approved_amount: string;
       request_status: string;
       credited_at: Date | null;
+      payment_id: string;
+      customer_user_id: string;
+      reason: string;
     }
   >;
   let clearingAccounts: ClearingAccount[];
@@ -72,17 +88,35 @@ describe('WalletService', () => {
     auditCalls = [];
     transactionManagers = [];
     payments = new Map([
-      ['payment-1', { funding_wallet_id: wallet.walletId, total_amount: '30.00' }],
-      ['payment-2', { funding_wallet_id: wallet.walletId, total_amount: '30.00' }],
+      [
+        'payment-1',
+        {
+          funding_wallet_id: wallet.walletId,
+          total_amount: '30.00',
+          customer_user_id: wallet.ownerUserId,
+        },
+      ],
+      [
+        'payment-2',
+        {
+          funding_wallet_id: wallet.walletId,
+          total_amount: '30.00',
+          customer_user_id: wallet.ownerUserId,
+        },
+      ],
     ]);
     refundRequests = new Map([
       [
         'refund-request-1',
         {
+          requested_amount: '15.75',
           credit_wallet_id: wallet.walletId,
           approved_amount: '15.75',
           request_status: 'APPROVED',
           credited_at: null,
+          payment_id: 'payment-1',
+          customer_user_id: wallet.ownerUserId,
+          reason: 'Item not received',
         },
       ],
     ]);
@@ -250,10 +284,36 @@ describe('WalletService', () => {
     const managerFor = (): EntityManager => {
       const releases: Array<() => void> = [];
       return {
-        query: jest.fn(async (sql: string, [recordId]: [string]) => {
+        query: jest.fn(async (sql: string, parameters: unknown[]) => {
+          const [recordId] = parameters as [string];
           if (sql.includes('FROM "payment"')) {
             const payment = payments.get(recordId);
             return payment ? [payment] : [];
+          }
+          if (sql.includes('INSERT INTO "refund_request"')) {
+            const [paymentId, customerUserId, requestedAmount, reason] =
+              parameters as [string, string, string, string];
+            const refundRequestId = `refund-request-${refundRequests.size + 1}`;
+            refundRequests.set(refundRequestId, {
+              requested_amount: requestedAmount,
+              credit_wallet_id: null,
+              approved_amount: '0',
+              request_status: 'PENDING',
+              credited_at: null,
+              payment_id: paymentId,
+              customer_user_id: customerUserId,
+              reason,
+            });
+            return [
+              {
+                refundRequestId,
+                paymentId,
+                customerUserId,
+                requestedAmount,
+                reason,
+                requestStatus: 'PENDING',
+              },
+            ];
           }
           if (sql.includes('FROM "refund_request"')) {
             const request = refundRequests.get(recordId);
@@ -262,7 +322,15 @@ describe('WalletService', () => {
           if (sql.includes('UPDATE "refund_request"')) {
             const request = refundRequests.get(recordId);
             if (request) {
-              request.credited_at = new Date();
+              if (sql.includes('"approved_amount" = $2')) {
+                request.request_status = 'APPROVED';
+                request.approved_amount = parameters[1] as string;
+                request.credit_wallet_id = parameters[2] as string;
+              } else if (sql.includes('"request_status" = \'REJECTED\'')) {
+                request.request_status = 'REJECTED';
+              } else {
+                request.credited_at = new Date();
+              }
             }
             return [];
           }
@@ -288,6 +356,7 @@ describe('WalletService', () => {
       }),
       getRepository: (entity: EntityTarget<unknown>) =>
         repositoryFor(entity, []),
+      query: jest.fn(),
     } as unknown as DataSource;
     ledgerService = new LedgerService(dataSource);
     const auditService = {
@@ -296,7 +365,7 @@ describe('WalletService', () => {
           _actor: AuditActor,
           action: string,
           _reason: string,
-          _walletTransactionId: string,
+          _walletTransactionId: string | null,
           manager?: EntityManager,
         ) => {
           auditCalls.push({ action, manager });
@@ -319,6 +388,143 @@ describe('WalletService', () => {
   });
 
   const balance = async () => ledgerService.getBalance(wallet.walletId);
+
+  it('returns the completed payment total for a UTC date as Decimal', async () => {
+    const query = dataSource.query as jest.Mock;
+    query.mockResolvedValueOnce([{ total: '125.50' }]);
+    const date = new Date('2026-12-17T14:30:00.000Z');
+
+    await expect(
+      service.getDailyPaidTotal(wallet.walletId, date),
+    ).resolves.toEqual(new Decimal('125.50'));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][0]).toContain('"payment_state"');
+    expect(query.mock.calls[0][1]).toEqual([
+      wallet.walletId,
+      new Date('2026-12-17T00:00:00.000Z'),
+      new Date('2026-12-18T00:00:00.000Z'),
+    ]);
+  });
+
+  it('returns zero when no completed payments exist for a UTC date', async () => {
+    const query = dataSource.query as jest.Mock;
+    query.mockResolvedValueOnce([{ total: '0.00' }]);
+
+    await expect(
+      service.getDailyPaidTotal(
+        wallet.walletId,
+        new Date('2026-12-17T00:00:00.000Z'),
+      ),
+    ).resolves.toEqual(new Decimal(0));
+  });
+
+  it('rejects a daily-total query that returns no aggregate row', async () => {
+    const query = dataSource.query as jest.Mock;
+    query.mockResolvedValueOnce([]);
+
+    await expect(
+      service.getDailyPaidTotal(
+        wallet.walletId,
+        new Date('2026-12-17T00:00:00.000Z'),
+      ),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+  });
+
+  it('creates a refund request only for the matching payment customer', async () => {
+    const request = await service.requestRefund(
+      'payment-1',
+      wallet.ownerUserId,
+      '10.25',
+      '  item not received  ',
+    );
+
+    expect(request).toMatchObject({
+      paymentId: 'payment-1',
+      customerUserId: wallet.ownerUserId,
+      requestedAmount: '10.25',
+      reason: 'item not received',
+      requestStatus: 'PENDING',
+    });
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'REFUND_REQUEST_CREATED',
+    ]);
+
+    await expect(
+      service.requestRefund('payment-1', 'another-customer', '5', 'reason'),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('approves and credits a refund once, replaying the same operation key', async () => {
+    const request = refundRequests.get('refund-request-1');
+    if (request) {
+      request.request_status = 'PENDING';
+      request.approved_amount = '0';
+      request.credit_wallet_id = null;
+      request.credited_at = null;
+    }
+
+    const first = await service.approveRefundRequest(
+      'refund-request-1',
+      '10.00',
+      wallet.walletId,
+      'refund-approval-1',
+    );
+    const replay = await service.approveRefundRequest(
+      'refund-request-1',
+      '10.00',
+      wallet.walletId,
+      'refund-approval-1',
+    );
+
+    expect(replay.walletTransactionId).toBe(first.walletTransactionId);
+    expect(refundRequests.get('refund-request-1')).toMatchObject({
+      request_status: 'APPROVED',
+      approved_amount: '10.00',
+      credit_wallet_id: wallet.walletId,
+    });
+    expect(transactions).toHaveLength(1);
+    expect((await balance()).available.eq('10.00')).toBe(true);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'WALLET_REFUND',
+      'REFUND_REQUEST_APPROVED',
+    ]);
+  });
+
+  it('rejects over-approval and does not credit a rejected request', async () => {
+    const request = refundRequests.get('refund-request-1');
+    if (request) {
+      request.request_status = 'PENDING';
+      request.approved_amount = '0';
+      request.credit_wallet_id = null;
+      request.credited_at = null;
+    }
+
+    await expect(
+      service.approveRefundRequest(
+        'refund-request-1',
+        '20.00',
+        wallet.walletId,
+        'refund-too-large',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await service.rejectRefundRequest('refund-request-1', 'Not eligible');
+    await expect(
+      service.approveRefundRequest(
+        'refund-request-1',
+        '10.00',
+        wallet.walletId,
+        'refund-rejected',
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(refundRequests.get('refund-request-1')?.request_status).toBe(
+      'REJECTED',
+    );
+    expect(transactions).toHaveLength(0);
+    expect(entries).toHaveLength(0);
+    expect(auditCalls.map((call) => call.action)).toEqual([
+      'REFUND_REQUEST_REJECTED',
+    ]);
+  });
 
   it('tops up a wallet and returns the original result for a duplicate key', async () => {
     const first = await service.topUp(

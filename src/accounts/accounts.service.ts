@@ -8,8 +8,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import bcrypt from 'bcrypt';
+import { IsNull } from 'typeorm';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
 import { RegisterAccountDto } from './dto/register-account.dto';
+import { AccountBlock } from './entities/account-block.entity';
 import { UserAccount, UserRole } from './entities/user-account.entity';
 import {
   VerificationLevel,
@@ -19,6 +22,10 @@ import { Wallet } from '../wallet/entities/wallet.entity';
 
 const BCRYPT_SALT_ROUNDS = 12;
 const ACTIVE_ACCOUNT_STATUS = 'ACTIVE';
+const ADMIN_API_KEY_ACTOR = {
+  type: 'ADMIN_API_KEY',
+  identifier: 'configured-admin-api-key',
+} as const;
 
 export enum AccountPermission {
   CREATE_AGENT_ACCOUNT = 'CREATE_AGENT_ACCOUNT',
@@ -45,9 +52,17 @@ export interface RegisteredAccount extends AccountIdentity {
   currencyCode: string;
 }
 
+export interface AccountStatusResult {
+  userId: string;
+  accountStatus: string;
+}
+
 @Injectable()
 export class AccountsService {
-  constructor(@Inject(DataSource) private readonly dataSource: DataSource) {}
+  constructor(
+    @Inject(DataSource) private readonly dataSource: DataSource,
+    private readonly auditService: AuditService,
+  ) {}
 
   async register(
     input: RegisterAccountDto,
@@ -179,6 +194,113 @@ export class AccountsService {
         verificationLevel: verifiedLevel.levelName,
       };
     });
+  }
+
+  async blockAccount(
+    userId: string,
+    reason: string,
+  ): Promise<AccountStatusResult> {
+    const normalizedReason = this.validateBlockReason(reason);
+    if (!userId) {
+      throw new BadRequestException('userId is required');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const accountRepository = manager.getRepository(UserAccount);
+      const account = await accountRepository.findOne({
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) {
+        throw new NotFoundException('Account not found');
+      }
+      if (account.accountStatus !== ACTIVE_ACCOUNT_STATUS) {
+        throw new ConflictException('Only an active account can be blocked');
+      }
+
+      account.accountStatus = 'BLOCKED';
+      await accountRepository.save(account);
+      const blockRepository = manager.getRepository(AccountBlock);
+      await blockRepository.save(
+        blockRepository.create({
+          accountId: userId,
+          createdByUserId: null,
+          liftedByUserId: null,
+          blockSource: 'ADMIN_API_KEY',
+          reason: normalizedReason,
+          blockedUntil: null,
+          liftedAt: null,
+        }),
+      );
+      await this.auditService.record(
+        ADMIN_API_KEY_ACTOR,
+        'ACCOUNT_BLOCKED',
+        normalizedReason,
+        null,
+        manager,
+        { type: 'USER_ACCOUNT', id: userId },
+      );
+
+      return { userId, accountStatus: account.accountStatus };
+    });
+  }
+
+  async unblockAccount(
+    userId: string,
+    reason: string,
+  ): Promise<AccountStatusResult> {
+    const normalizedReason = this.validateBlockReason(reason);
+    if (!userId) {
+      throw new BadRequestException('userId is required');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const accountRepository = manager.getRepository(UserAccount);
+      const account = await accountRepository.findOne({
+        where: { userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) {
+        throw new NotFoundException('Account not found');
+      }
+      if (account.accountStatus !== 'BLOCKED') {
+        throw new ConflictException('Only a blocked account can be unblocked');
+      }
+
+      const blockRepository = manager.getRepository(AccountBlock);
+      const block = await blockRepository.findOne({
+        where: { accountId: userId, liftedAt: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!block) {
+        throw new ConflictException('Active account block record not found');
+      }
+      block.liftedAt = new Date();
+      block.liftedByUserId = null;
+      await blockRepository.save(block);
+      account.accountStatus = ACTIVE_ACCOUNT_STATUS;
+      await accountRepository.save(account);
+      await this.auditService.record(
+        ADMIN_API_KEY_ACTOR,
+        'ACCOUNT_UNBLOCKED',
+        normalizedReason,
+        null,
+        manager,
+        { type: 'USER_ACCOUNT', id: userId },
+      );
+
+      return { userId, accountStatus: account.accountStatus };
+    });
+  }
+
+  private validateBlockReason(reason: string): string {
+    const normalizedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (!normalizedReason || normalizedReason.length > 500) {
+      throw new BadRequestException(
+        'reason must contain between 1 and 500 characters',
+      );
+    }
+    return normalizedReason;
   }
 
   private requirePermission(

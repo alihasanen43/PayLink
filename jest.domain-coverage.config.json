@@ -9,6 +9,7 @@
     "src/accounts/**/*.ts",
     "src/wallet/**/*.ts",
     "src/fees/**/*.ts",
+    "src/audit/**/*.ts",
     "src/biller-integration/**/*.ts",
     "src/biller-catalog/**/*.ts",
     "src/payment-processing/**/*.ts",

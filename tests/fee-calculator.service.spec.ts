@@ -1,5 +1,8 @@
 import 'reflect-metadata';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -201,6 +204,46 @@ describe('FeeCalculatorService', () => {
     expect(query.mock.calls[0][0]).toContain('FROM fee_rule fr');
     expect(query.mock.calls[0][0]).toContain('JOIN biller_service bs');
     expect(query.mock.calls[1][0]).toContain('FROM promotion p');
+  });
+
+  it('rejects equally effective active rules instead of choosing one arbitrarily', async () => {
+    const query = dataSource.query as jest.Mock;
+    const effectiveFrom = new Date('2026-12-17T00:00:00.000Z');
+    query
+      .mockResolvedValueOnce([
+        feeRuleRow({ effectiveFrom, fixedFee: '2.50' }),
+        feeRuleRow({ effectiveFrom, fixedFee: '4.00' }),
+      ])
+      .mockResolvedValueOnce([]);
+
+    await expect(
+      service.quote('service-1', '100.00', effectiveFrom),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('continues to use the newest effective rule when start dates differ', async () => {
+    const query = dataSource.query as jest.Mock;
+    query
+      .mockResolvedValueOnce([
+        feeRuleRow({
+          effectiveFrom: new Date('2026-12-17T00:00:00.000Z'),
+          fixedFee: '4.00',
+        }),
+        feeRuleRow({
+          effectiveFrom: new Date('2026-12-16T00:00:00.000Z'),
+          fixedFee: '2.50',
+        }),
+      ])
+      .mockResolvedValueOnce([]);
+
+    await expect(
+      service.quote('service-1', '100.00', new Date('2026-12-17T12:00:00.000Z')),
+    ).resolves.toEqual({
+      amount: '100.00',
+      fee: '4.00',
+      total: '104.00',
+    });
   });
 
   it('loads a matching active promotion from the database and returns a zero fee', async () => {
