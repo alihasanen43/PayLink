@@ -29,7 +29,7 @@ describe('CommissionService', () => {
     query
       .mockResolvedValueOnce([eligiblePayment])
       .mockResolvedValueOnce([
-        { commissionRuleId: 'rule-1', commissionRate: '20.0000' },
+        { commissionRuleId: 'rule-1', commissionRate: '40.0000' },
       ]);
 
     const calculation = await service.calculateForPayment(
@@ -44,8 +44,8 @@ describe('CommissionService', () => {
       agentUserId: 'agent-1',
       agentWalletId: 'agent-wallet-1',
       agentWalletCurrencyCode: 'EGP',
-      commissionRate: new Decimal('20'),
-      commissionAmount: new Decimal('0.50'),
+      commissionRate: new Decimal('40'),
+      commissionAmount: new Decimal('1.00'),
     });
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[1][0]).toContain('FROM commission_rule');

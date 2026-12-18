@@ -288,6 +288,7 @@ describe('WalletService', () => {
       }),
       getRepository: (entity: EntityTarget<unknown>) =>
         repositoryFor(entity, []),
+      query: jest.fn(),
     } as unknown as DataSource;
     ledgerService = new LedgerService(dataSource);
     const auditService = {
@@ -319,6 +320,35 @@ describe('WalletService', () => {
   });
 
   const balance = async () => ledgerService.getBalance(wallet.walletId);
+
+  it('returns the completed payment total for a UTC date as Decimal', async () => {
+    const query = dataSource.query as jest.Mock;
+    query.mockResolvedValueOnce([{ total: '125.50' }]);
+    const date = new Date('2026-12-17T14:30:00.000Z');
+
+    await expect(
+      service.getDailyPaidTotal(wallet.walletId, date),
+    ).resolves.toEqual(new Decimal('125.50'));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][0]).toContain('"payment_state"');
+    expect(query.mock.calls[0][1]).toEqual([
+      wallet.walletId,
+      new Date('2026-12-17T00:00:00.000Z'),
+      new Date('2026-12-18T00:00:00.000Z'),
+    ]);
+  });
+
+  it('returns zero when no completed payments exist for a UTC date', async () => {
+    const query = dataSource.query as jest.Mock;
+    query.mockResolvedValueOnce([{ total: null }]);
+
+    await expect(
+      service.getDailyPaidTotal(
+        wallet.walletId,
+        new Date('2026-12-17T00:00:00.000Z'),
+      ),
+    ).resolves.toEqual(new Decimal(0));
+  });
 
   it('tops up a wallet and returns the original result for a duplicate key', async () => {
     const first = await service.topUp(
