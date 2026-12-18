@@ -2938,3 +2938,13 @@ Finish with a table of verified behavior, evidence/command, result, and remainin
 - Context: Shared work distribution and the student brief.
 - Answer summary: Added a PostgreSQL event outbox and worker, notification retries, settlement comparison, API routes, tests, architecture documentation and a local rollback script.
 - Verdict: Pending Member 4 review. Build, lint and unit tests passed locally. Compose deployment and payment integration remain to be verified.
+
+---
+
+### T1 Account Registration, Admin Routes, and OpenAPI
+
+**Prompt summary:** Integrate the existing account registration flow with the current `main`, add an environment-key guard for agent creation and verification upgrades, and verify that the Member 1 routes appear in Swagger at `/api-docs`.
+
+**Outcome:** Added guarded `POST /accounts/agents` and `PATCH /accounts/:id/verify` routes, documented `ADMIN_API_KEY` without committing a value, and added tests for accepted/rejected keys and the generated OpenAPI route list. The earlier account service and its unit tests were transferred from the pre-existing uncommitted worktree; their history was not rewritten. The branch’s test-first commits cover the newly added guard and OpenAPI behavior.
+
+**Rejected or fixed suggestions and reasons:** Rejected allowing callers to create AGENT accounts through the public registration route because that would bypass trusted authorization. Rejected a default API key because a committed default could grant access; the guard fails closed when `ADMIN_API_KEY` is unset. Rejected trusting caller-supplied actor permissions because request data is not an authorization source. No key value or credential was added to the repository.

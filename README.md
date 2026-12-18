@@ -86,3 +86,15 @@ If you override `ELECTROCO_API_SECRET` in your Compose `.env`, set the same valu
 ## Notifications and reconciliation
 
 See [Member 4 delivery plan](docs/member-4-plan.md), [module operation](docs/notifications-reconciliation.md) and [architecture quality analysis](docs/architecture-quality.md). The Compose stack includes a separate event worker. Payment event integration and real notification delivery still require team coordination.
+## Member 1: accounts and wallet API
+
+The accounts API registers BASIC customer accounts and initializes their EGP
+wallets. The wallet API exposes balance, transaction history, and top-up routes;
+the fee API exposes `GET /fees/quote`. Swagger lists these routes at
+`/api-docs` when enabled.
+
+Agent creation (`POST /accounts/agents`) and verification upgrades
+(`PATCH /accounts/{id}/verify`) require the `x-admin-api-key` header. Set a
+unique `ADMIN_API_KEY` in `.env`; the example file intentionally leaves it
+blank. Swagger is enabled by default outside production. Set
+`SWAGGER_ENABLED=true` to enable it in production.

@@ -58,7 +58,7 @@ jobs:
       - name: Check /health
         run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/health
       - name: Check generated OpenAPI document
-        run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api-json
+        run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api-docs-json
       - name: Show logs on failure
         if: failure()
         run: docker compose logs
