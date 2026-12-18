@@ -16,7 +16,8 @@
     "migration:run": "npm run build && typeorm migration:run -d dist/database/data-source.js",
     "migration:run:compiled": "typeorm migration:run -d dist/database/data-source.js",
     "migration:show": "npm run build && typeorm migration:show -d dist/database/data-source.js",
-    "migration:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js"
+    "migration:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js",
+    "test:cov:domain": "jest --config jest.domain-coverage.config.json --coverage"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.14",
@@ -30,7 +31,7 @@
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "typeorm": "^0.3.20"
+    "typeorm": "^1.1.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",
@@ -54,6 +55,7 @@
       "src/wallet/**/*.ts",
       "src/fees/**/*.ts",
       "src/audit/**/*.ts",
+      "src/biller-integration/**/*.ts",
       "!src/**/*.spec.ts"
     ],
     "coverageDirectory": "coverage",

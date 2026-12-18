@@ -1,0 +1,45 @@
+# Overlay for the three project-owned biller mock services.
+# Start with: docker compose -f docker-compose.yml -f docker-compose.billers.yml up -d --build
+services:
+  app:
+    environment:
+      ELECTROCO_BASE_URL: http://electroco-mock:4101
+      ELECTROCO_INQUIRY_PATH: /api/v2/inquiry
+      ELECTROCO_PAYMENT_PATH: /api/v2/payments
+      ELECTROCO_API_SECRET: ${ELECTROCO_API_SECRET:-local-only-electroco-secret}
+      AQUACO_BASE_URL: http://aquaco-mock:4102
+      AQUACO_INQUIRY_PATH: /soap/inquiry
+      AQUACO_PAYMENT_PATH: /soap/payment
+      AQUACO_INQUIRY_SOAP_ACTION: Inquiry
+      AQUACO_PAYMENT_SOAP_ACTION: Payment
+      TOPUPNET_BASE_URL: http://topupnet-mock:4103
+      TOPUPNET_PAYMENT_PATH: /payments
+      BILLER_REQUEST_TIMEOUT_MS: ${BILLER_REQUEST_TIMEOUT_MS:-10000}
+
+  electroco-mock:
+    build:
+      context: ./mock-billers/electroco
+    environment:
+      PORT: 4101
+      ELECTROCO_API_SECRET: ${ELECTROCO_API_SECRET:-local-only-electroco-secret}
+    ports:
+      - "4101:4101"
+
+  aquaco-mock:
+    build:
+      context: ./mock-billers/aquaco
+    environment:
+      PORT: 4102
+      AQUACO_DELAY_MS: ${AQUACO_DELAY_MS:-2500}
+    ports:
+      - "4102:4102"
+
+  topupnet-mock:
+    build:
+      context: ./mock-billers/topupnet
+    environment:
+      PORT: 4103
+      TOPUPNET_CALLBACK_DELAY_MS: ${TOPUPNET_CALLBACK_DELAY_MS:-120000}
+      TOPUPNET_DUPLICATE_CALLBACKS: ${TOPUPNET_DUPLICATE_CALLBACKS:-false}
+    ports:
+      - "4103:4103"

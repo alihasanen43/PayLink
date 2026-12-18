@@ -45,8 +45,8 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test -- --runInBand
-      - name: Test coverage
-        run: npm run test:cov -- --runInBand
+      - name: Domain logic coverage (minimum 71% lines)
+        run: npm run test:cov:domain -- --runInBand
 
   docker:
     name: Docker compose smoke test

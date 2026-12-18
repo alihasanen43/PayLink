@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "module": "commonjs",
-    "target": "ES2022",
+    "target": "ES2023",
     "outDir": "./dist",
     "strict": true,
     "esModuleInterop": true,
