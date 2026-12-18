@@ -86,12 +86,23 @@ If you override `ELECTROCO_API_SECRET` in your Compose `.env`, set the same valu
 ## Member 1: accounts and wallet API
 
 The accounts API registers BASIC customer accounts and initializes their EGP
-wallets. The wallet API exposes balance, transaction history, and top-up routes;
-the fee API exposes `GET /fees/quote`. Swagger lists these routes at
-`/api-docs` when enabled.
+wallets. The wallet API exposes balance, transaction history, top-up, refund-review,
+and daily-paid-total routes; the fee API exposes `GET /fees/quote`. Swagger
+lists these routes at `/api-docs` when enabled.
 
-Agent creation (`POST /accounts/agents`) and verification upgrades
-(`PATCH /accounts/{id}/verify`) require the `x-admin-api-key` header. Set a
-unique `ADMIN_API_KEY` in `.env`; the example file intentionally leaves it
-blank. Swagger is enabled by default outside production. Set
-`SWAGGER_ENABLED=true` to enable it in production.
+From a clean clone, run these two commands to install dependencies and start
+the app with PostgreSQL:
+
+```powershell
+npm ci
+docker compose up -d --build
+```
+
+Agent creation (`POST /accounts/agents`), verification upgrades
+(`PATCH /accounts/{id}/verify`), account block/unblock, refund review, and
+daily-paid-total reporting require the `x-admin-key` header. The app process
+must receive a unique `ADMIN_API_KEY`; the example file intentionally leaves
+it blank. The main-branch deployment job injects the repository secret through
+a temporary Compose override.
+Swagger is enabled by default outside production. Set `SWAGGER_ENABLED=true` to
+enable it in production.
