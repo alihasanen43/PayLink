@@ -70,7 +70,7 @@ A biller response or later status result determines the outcome:
 - `COMPLETED`: payment confirmed.
 - `FAILED`: biller refused or did not receive the payment.
 - `UNKNOWN`: no definitive response was received.
-- `REJECTED`: payment rejected before being sent to the biller.
+- `REJECTED`: payment rejeted before being sent to the biller.
 - `REFUNDED`: a failed payment's held funds have been released.
 
 Completed, Rejected and Refunded are final states. Unknown payments are not automatically refunded. Their funds remain held until a definitive result is received.
