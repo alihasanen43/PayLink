@@ -41,6 +41,7 @@ function startPostgres() {
     );
   }
 
+  // Captured so Docker's container-id line does not clutter the test output.
   const started = run('docker', [
     'run', '-d', '--name', CONTAINER_NAME,
     '-e', 'POSTGRES_USER=postgres',
@@ -48,8 +49,10 @@ function startPostgres() {
     '-e', 'POSTGRES_DB=paylink_test',
     '-p', '127.0.0.1::5432',
     POSTGRES_IMAGE,
-  ]);
-  if (started !== 0) throw new Error(`Could not start the temporary PostgreSQL container (${POSTGRES_IMAGE}).`);
+  ], { capture: true, stdio: 'pipe' });
+  if (started.status !== 0) {
+    throw new Error(`Could not start the temporary PostgreSQL container (${POSTGRES_IMAGE}): ${started.stderr}`);
+  }
   containerCreated = true;
 
   const portResult = run('docker', ['port', CONTAINER_NAME, '5432/tcp'], { capture: true, stdio: 'pipe' });

@@ -11,8 +11,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "lint": "eslint src tests",
-    "test": "jest",
-    "test:postgres": "node -e \"if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required'); process.exit(1); }\" && jest --runInBand --runTestsByPath tests/postgres-hard-cases.integration.spec.ts",
+    "test": "node scripts/run-jest-with-postgres.cjs",
+    "test:postgres": "node scripts/run-jest-with-postgres.cjs --runTestsByPath tests/postgres-hard-cases.integration.spec.ts",
     "test:cov": "jest --coverage",
     "test:local": "node scripts/run-jest-with-postgres.cjs",
     "test:cov:local": "node scripts/run-jest-with-postgres.cjs --coverage",
@@ -49,7 +49,8 @@
   },
   "jest": {
     "preset": "ts-jest",
-    "testEnvironment": "node",
+    "testEnvironment": "<rootDir>/tests/support/log-aware-environment.cjs",
+    "setupFilesAfterEnv": ["<rootDir>/tests/support/capture-app-logs.ts"],
     "roots": [
       "<rootDir>/tests"
     ],

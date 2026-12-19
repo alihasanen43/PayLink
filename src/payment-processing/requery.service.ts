@@ -32,28 +32,48 @@ export class RequeryPaymentCommand implements PaymentCommand {
 
   async execute(): Promise<CommandOutcome> {
     const code = resolveBillerCode(this.attempt.billerName);
+
     // Ask what happened to the ORIGINAL reference; never send the charge again (Q-19).
-    const answer = code ? await this.status.queryStatus(code, this.attempt.paymentReference) : 'UNAVAILABLE';
+    const answer = code
+      ? await this.status.queryStatus(code, this.attempt.paymentReference)
+      : 'UNAVAILABLE';
+
     await this.repo.recordRequeryResult(this.attempt.requeryAttemptId, answer);
 
     if (answer === 'PAID') {
       await this.payments.applyBillerOutcome(this.attempt.paymentId, 'SUCCESS', 'requery');
       return 'RESOLVED';
     }
+
     if (answer === 'REFUSED') {
-      await this.payments.applyBillerOutcome(this.attempt.paymentId, 'FAILED', 'requery', {
-        reason: 'The biller reports it did not receive the payment',
-      });
+      await this.payments.applyBillerOutcome(
+        this.attempt.paymentId,
+        'FAILED',
+        'requery',
+        {
+          reason: 'The biller reports it did not receive the payment',
+        },
+      );
       return 'RESOLVED';
     }
+
     if (this.attempt.attemptNumber >= this.totalAttempts) {
-      this.logger.warn(`Payment ${this.attempt.paymentReference} is still Unknown after ${this.totalAttempts} re-queries; waiting for reconciliation`);
+      this.logger.warn(
+        `Payment ${this.attempt.paymentReference} is still Unknown after ${this.totalAttempts} re-queries; waiting for reconciliation`,
+      );
     }
+
     return 'STILL_UNKNOWN';
   }
 }
 
-/** Default until Biller Integration offers a status endpoint: no answer, so the payment waits. */
+/**
+ * Fallback implementation that always reports UNAVAILABLE.
+ *
+ * Retained for isolated tests or explicit fallback wiring. It is not the
+ * active application binding: PaymentProcessingModule binds
+ * BILLER_STATUS_PORT to BillerIntegrationService.
+ */
 @Injectable()
 export class UnavailableBillerStatus implements BillerStatusPort {
   async queryStatus(): Promise<'UNAVAILABLE'> {
@@ -75,10 +95,12 @@ export class RequeryService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     const interval = Number(process.env.PAYMENT_REQUERY_POLL_MS ?? 30_000);
+
     if (interval > 0) {
       this.timer = setInterval(() => {
         void this.tick();
       }, interval);
+
       this.timer.unref();
     }
   }
@@ -92,7 +114,9 @@ export class RequeryService implements OnModuleInit, OnModuleDestroy {
       await this.expireStalePending(now);
       await this.runDue(now);
     } catch (error) {
-      this.logger.error(`Re-query cycle failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `Re-query cycle failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -101,16 +125,30 @@ export class RequeryService implements OnModuleInit, OnModuleDestroy {
     const due = await this.repo.findDueRequeries(now);
     let checked = 0;
     let resolved = 0;
+
     for (const attempt of due) {
       if (!(await this.repo.claimRequery(attempt.requeryAttemptId, now))) continue;
+
       checked += 1;
-      const command = new RequeryPaymentCommand(attempt, this.status, this.payments, this.repo, this.rules.requeryDelaysMinutes.length, this.logger);
+
+      const command = new RequeryPaymentCommand(
+        attempt,
+        this.status,
+        this.payments,
+        this.repo,
+        this.rules.requeryDelaysMinutes.length,
+        this.logger,
+      );
+
       try {
         if ((await command.execute()) === 'RESOLVED') resolved += 1;
       } catch (error) {
-        this.logger.error(`Re-query ${attempt.attemptNumber} for ${attempt.paymentReference} failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.error(
+          `Re-query ${attempt.attemptNumber} for ${attempt.paymentReference} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
+
     return { checked, resolved };
   }
 
@@ -118,9 +156,11 @@ export class RequeryService implements OnModuleInit, OnModuleDestroy {
   async expireStalePending(now = new Date()): Promise<number> {
     const before = new Date(now.getTime() - this.rules.callbackWindowMinutes * 60_000);
     const stale = await this.repo.findStalePending(before);
+
     for (const { paymentId } of stale) {
       await this.payments.markUnknown(paymentId, new Error('callback window expired'));
     }
+
     return stale.length;
   }
 }

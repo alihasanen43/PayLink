@@ -1,59 +1,74 @@
 # PayLink Biller Integration
 
-**Status:** Adapter and mock-server contract checks completed; Payment Processing and TopUpNet callback handling remain separate work.
+**Status:** Three provider adapters, asynchronous callback handling and payment status-query operations are implemented.
 
-This document describes the current PayLink integration boundary for ElectroCo, AquaCo and TopUpNet, the project-owned mock HTTP contracts, local configuration, and the ElectroCo API v2 change.
+This document describes the Biller Integration architecture, the project-owned mock contracts for ElectroCo, AquaCo and TopUpNet, configuration, error handling and the ElectroCo API v2 change.
 
-> **Contract note:** The project brief specifies each biller's protocol and required behavior, but does not prescribe exact JSON property names, XML element names, signature header names or a signing algorithm. The concrete wire formats below are the documented, project-owned mock contracts used to verify the current adapters. They are not claims about a real provider's production API.
+> **Contract note:** The project brief specifies the billers' protocols and required behavior, but does not prescribe exact JSON fields, XML element names, signature headers or signing algorithms. The wire formats described here are project-owned mock contracts, not claims about real providers' production APIs.
 
 ## 1. Architecture
 
-The integration is implemented as an Adapter + Factory design:
+Biller Integration uses the Adapter and Factory patterns to isolate provider-specific communication from the rest of PayLink.
 
-1. `BillerClient` defines the common `inquire()` and `pay()` contract.
-2. `BaseBillerClient` provides shared HTTP POST utilities, endpoint configuration, request timeouts and normalized transport/HTTP/protocol errors.
-3. Each provider adapter translates PayLink's normalized request into the provider-specific protocol and maps the response back to normalized results:
-   - `ElectroCoAdapter` — REST/JSON, API v2 signing and piaster conversion.
-   - `AquaCoAdapter` — SOAP-style XML over HTTP.
-   - `TopUpNetAdapter` — REST/JSON with an asynchronous acceptance response and callback normalization.
-4. Each provider service delegates to its adapter and exposes the common `BillerProviderService` contract.
-5. `BillerAdapterFactory` maps `BillerCode` values to provider services.
-6. `BillerIntegrationService` is the internal entry point used by other PayLink modules. It exposes `inquire(billerCode, request)` and `pay(billerCode, request)`.
+The integration flow is:
+
+1. `BillerClient` defines the common provider operations: inquiry, payment and payment status query.
+2. `BaseBillerClient` provides shared HTTP utilities, timeout handling, error normalization and payment-status normalization.
+3. Each provider adapter implements its own protocol and response mapping.
+4. Provider services delegate operations to their respective adapters and implement `BillerProviderService`.
+5. `BillerAdapterFactory` selects a provider service using `BillerCode`.
+6. `BillerIntegrationService` exposes inquiry, payment and status-query operations to other application modules.
+7. Payment Processing uses the `BILLER_GATEWAY` and `BILLER_STATUS_PORT` interfaces to communicate with Biller Integration.
+
+### Provider adapters
+
+| Adapter | Protocol | Responsibilities |
+|---|---|---|
+| `ElectroCoAdapter` | REST / JSON | API v2 fields, request signing, piaster conversion and status queries |
+| `AquaCoAdapter` | SOAP-style XML over HTTP | XML construction, response parsing, overpayment handling and status queries |
+| `TopUpNetAdapter` | REST / JSON | Asynchronous payment acceptance, status queries and callback normalization |
 
 ### Main source files
 
 | Responsibility | File |
 |---|---|
 | Common provider contract | `src/biller-integration/clients/biller-client.interface.ts` |
-| Shared HTTP, timeout and error handling | `src/biller-integration/clients/base-biller-client.ts` |
-| Normalized errors | `src/biller-integration/clients/biller-client.errors.ts` |
-| Provider identifier enum | `src/biller-integration/dto/biller-code.enum.ts` |
-| Normalized inquiry contract | `src/biller-integration/dto/biller-inquiry.dto.ts` |
-| Normalized payment and callback contracts | `src/biller-integration/dto/biller-payment.dto.ts` |
-| ElectroCo adapter and API v2 mapping | `src/biller-integration/adapters/electroco.adapter.ts` |
-| AquaCo XML adapter | `src/biller-integration/adapters/aquaco.adapter.ts` |
-| TopUpNet asynchronous adapter | `src/biller-integration/adapters/topupnet.adapter.ts` |
+| Shared HTTP and error handling | `src/biller-integration/clients/base-biller-client.ts` |
+| Normalized integration errors | `src/biller-integration/clients/biller-client.errors.ts` |
+| Provider identifiers | `src/biller-integration/dto/biller-code.enum.ts` |
+| Inquiry DTOs | `src/biller-integration/dto/biller-inquiry.dto.ts` |
+| Payment and callback DTOs | `src/biller-integration/dto/biller-payment.dto.ts` |
+| ElectroCo adapter | `src/biller-integration/adapters/electroco.adapter.ts` |
+| AquaCo adapter | `src/biller-integration/adapters/aquaco.adapter.ts` |
+| TopUpNet adapter | `src/biller-integration/adapters/topupnet.adapter.ts` |
 | Factory | `src/biller-integration/biller-adapter.factory.ts` |
-| Common internal integration entry point | `src/biller-integration/biller-integration.service.ts` |
-| NestJS providers and exports | `src/biller-integration/biller-integration.module.ts` |
+| Integration entry point | `src/biller-integration/biller-integration.service.ts` |
 | Provider services | `src/biller-integration/services/` |
+| Module registration | `src/biller-integration/biller-integration.module.ts` |
+| Payment integration ports | `src/payment-processing/ports.ts` |
 
-The current integration service is an internal NestJS service, not a public REST controller. The external provider endpoints below are called outbound by PayLink.
+The integration service is an internal NestJS service. It does not expose a public biller-management REST controller; it makes outbound requests to the configured mock services.
 
-## 2. Provider endpoint contracts
+## 2. ElectroCo — REST / JSON API v2
 
-The local mock servers expose the following HTTP endpoints. All three also expose `GET /health` for container health checks.
+**Mock address:** `http://electroco-mock:4101`
 
-### ElectroCo — REST/JSON API v2
+### Endpoints
 
-| Operation | Method and path | Purpose |
+| Method | Path | Purpose |
 |---|---|---|
-| Inquiry | `POST /api/v2/inquiry` | Look up a bill using the customer's meter number and service code. |
-| Payment | `POST /api/v2/payments` | Submit a payment using an amount expressed in piasters. |
+| GET | `/health` | Health check |
+| POST | `/api/v2/inquiry` | Bill inquiry |
+| POST | `/api/v2/payments` | Submit a payment |
+| POST | `/api/v2/payments/status` | Query an existing payment |
 
-The mock requires an `X-Signature` header containing the hexadecimal HMAC-SHA256 digest of the exact serialized JSON request body, using `ELECTROCO_API_SECRET` as the key.
+### Request signing
 
-Inquiry request shape:
+Every ElectroCo request requires the `X-Signature` header.
+
+The project mock verifies an HMAC-SHA256 hexadecimal signature calculated from the exact serialized JSON request body using `ELECTROCO_API_SECRET`.
+
+### Inquiry request
 
 ```json
 {
@@ -66,7 +81,11 @@ Inquiry request shape:
 }
 ```
 
-Payment request shape:
+The response amount is expressed in integer piasters. For example, `12550` represents EGP 125.50.
+
+The adapter uses `decimal.js` to normalize the amount into an EGP decimal string.
+
+### Payment request
 
 ```json
 {
@@ -80,44 +99,110 @@ Payment request shape:
 }
 ```
 
-The adapter converts the bill amount returned in piasters to an EGP decimal string with `Decimal`. For payment, it converts an EGP decimal string to an integer piaster string. Values with more than two decimal places are rejected. No JavaScript floating-point arithmetic is used for this conversion.
+The adapter converts EGP amounts to integer piasters. Amounts with more than two decimal places are rejected before sending the request.
 
-The project mock includes deterministic fixtures:
+### Payment status request
 
-- `meterNumber = "SLOW-12S"` delays the response by 12 seconds.
-- `meterNumber = "NOT-FOUND"` returns a meter-not-found result.
-- `meterNumber = "METER-DECLINED"` makes the mock payment decline.
+`POST /api/v2/payments/status`
 
-### AquaCo — SOAP-style XML over HTTP
-
-| Operation | Method and path | Purpose |
-|---|---|---|
-| Inquiry | `POST /soap/inquiry` | Retrieve the water bill. |
-| Payment | `POST /soap/payment` | Submit a payment. |
-
-Requests use an XML SOAP-style envelope and the `SOAPAction` header. Customer fields are represented as repeated `Field` elements containing `Name` and `Value` children.
-
-Example field representation:
-
-```xml
-<Field>
-  <Name>AccountNumber</Name>
-  <Value>987654321</Value>
-</Field>
+```json
+{
+  "api_version": 2,
+  "payment_ref": "PAYLINK-PAYMENT-REF"
+}
 ```
 
-The project mock's standard bill amount is EGP 125.50. A payment above that bill amount returns `Status=Rejected`, `ErrorCode=OVERPAYMENT`, and a message. Equal or smaller payments are accepted. The mock's default response delay is 2,500 ms, within the brief's 2–4 second behavior.
+This request is also signed using `X-Signature`.
 
-### TopUpNet — REST/JSON asynchronous payment
+The mock returns the recorded status for the original payment reference. It does not submit another payment.
 
-| Operation | Method and path | Purpose |
+### Test scenarios
+
+| Meter number | Expected behavior |
+|---|---|
+| `123456789` | Successful payment |
+| `NOT-FOUND` | Inquiry returns meter-not-found response |
+| `METER-DECLINED` | Payment is refused |
+| `SLOW-12S` | Payment processing takes 12 seconds |
+
+The slow fixture is used to test PayLink's 10-second timeout and subsequent payment-status recovery.
+
+## 3. AquaCo — SOAP-style XML over HTTP
+
+**Mock address:** `http://aquaco-mock:4102`
+
+### Endpoints
+
+| Method | Path | Purpose |
 |---|---|---|
-| Payment acceptance | `POST /payments` | Accept a payment request and return an initial asynchronous acknowledgement. |
-| Callback | Configured by the `callback_url` in the request | The mock later posts the final `success` or `failed` result to PayLink. |
+| GET | `/health` | Health check |
+| POST | `/soap/inquiry` | Water bill inquiry |
+| POST | `/soap/payment` | Water bill payment |
+| POST | `/soap/payment-status` | Query an existing payment |
 
-The initial response is HTTP 202 with `status=accepted` and an external reference. The adapter normalizes this to `PENDING`.
+### XML format
 
-The callback body uses these fields:
+Requests use a SOAP-style XML envelope and the configured `SOAPAction` header.
+
+Customer fields use repeated `Field` elements containing `Name` and `Value` elements.
+
+The adapter escapes XML special characters and normalizes the provider's XML response.
+
+### Payment behavior
+
+The mock's standard bill amount is EGP 125.50.
+
+| Scenario | Outcome |
+|---|---|
+| Valid amount below the bill | Accepted |
+| Exact bill amount | Accepted |
+| Amount above the bill | Rejected with `OVERPAYMENT` |
+| Invalid monetary amount | Rejected |
+
+The default mock response delay is 2,500 ms, within the 2–4 second behavior described in the assignment brief.
+
+### Payment status request
+
+`POST /soap/payment-status`
+
+The request carries the original payment reference in the `PaymentReference` field.
+
+The configured SOAP action is `PaymentStatus`.
+
+The mock returns the saved payment status:
+
+- `Pending` while processing.
+- `Paid` after success.
+- `Rejected` after a definitive refusal.
+- `Unavailable` if no status is recorded for the reference.
+
+## 4. TopUpNet — REST / JSON Asynchronous Integration
+
+**Mock address:** `http://topupnet-mock:4103`
+
+### Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/payments` | Submit an asynchronous payment |
+| GET | `/payments/:reference/status` | Query an existing payment |
+
+### Initial payment response
+
+TopUpNet immediately responds with HTTP 202 and an `accepted` status.
+
+This means the request has been received, not that the payment has completed. PayLink therefore normalizes the initial result to `PENDING`.
+
+### Callback delivery
+
+The mock sends a callback to the URL supplied in the payment request.
+
+The PayLink receiver is:
+
+`POST /callbacks/topupnet`
+
+The callback includes:
 
 ```json
 {
@@ -128,47 +213,127 @@ The callback body uses these fields:
 }
 ```
 
-The adapter currently provides `normalizeCallback()` to validate and normalize a callback payload. **The PayLink callback controller, persistent event/callback storage, payment update and duplicate-callback protection are not yet implemented in the reviewed snapshot.** Until that receiver is implemented, the mock's callback delivery will not complete successfully. Do not describe asynchronous callback processing as end-to-end complete yet.
+The final status may be `success` or `failed`.
 
-The mock can send duplicate callbacks by setting `TOPUPNET_DUPLICATE_CALLBACKS=true`. A phone number ending in `0000` produces a failed callback; other phone numbers produce success.
+The receiver:
 
-## 3. Environment configuration
+- Validates the callback payload.
+- Optionally verifies `X-Callback-Token` when `TOPUPNET_CALLBACK_SECRET` is configured.
+- Normalizes the callback through `TopUpNetService`.
+- Persists callback records and fingerprints.
+- Ignores duplicate callback deliveries.
+- Applies valid payment outcomes through Payment Processing.
+- Flags contradictory callback outcomes for support review.
 
-The Compose overlay `docker-compose.billers.yml` supplies the internal Docker service URLs and local mock configuration.
+### Payment status recovery
 
-| Variable | Current local value/default | Purpose |
-|---|---|---|
-| `ELECTROCO_BASE_URL` | `http://electroco-mock:4101` | ElectroCo mock base URL. |
-| `ELECTROCO_INQUIRY_PATH` | `/api/v2/inquiry` | ElectroCo v2 inquiry path. |
-| `ELECTROCO_PAYMENT_PATH` | `/api/v2/payments` | ElectroCo v2 payment path. |
-| `ELECTROCO_API_SECRET` | `local-only-electroco-secret` | Shared local mock signing secret. Replace outside local development; do not commit real secrets. |
-| `AQUACO_BASE_URL` | `http://aquaco-mock:4102` | AquaCo mock base URL. |
-| `AQUACO_INQUIRY_PATH` | `/soap/inquiry` | AquaCo inquiry path. |
-| `AQUACO_PAYMENT_PATH` | `/soap/payment` | AquaCo payment path. |
-| `AQUACO_INQUIRY_SOAP_ACTION` | `Inquiry` | Inquiry `SOAPAction` header. |
-| `AQUACO_PAYMENT_SOAP_ACTION` | `Payment` | Payment `SOAPAction` header. |
-| `TOPUPNET_BASE_URL` | `http://topupnet-mock:4103` | TopUpNet mock base URL. |
-| `TOPUPNET_PAYMENT_PATH` | `/payments` | TopUpNet payment path. |
-| `BILLER_REQUEST_TIMEOUT_MS` | `10000` | Shared outbound request timeout in milliseconds. |
-| `AQUACO_DELAY_MS` | `2500` | AquaCo mock response delay. |
-| `TOPUPNET_CALLBACK_DELAY_MS` | `120000` | TopUpNet mock callback delay (2 minutes). |
-| `TOPUPNET_DUPLICATE_CALLBACKS` | `false` | When true, the mock sends the same callback event twice. |
+The status endpoint uses the original reference:
 
-The base client also supports path overrides for each provider. If a provider base URL is absent, it raises a `BillerConfigurationError`. Timeout values that are missing or invalid fall back to 10,000 ms.
+`GET /payments/:reference/status`
 
-## 4. Run the local mock environment
+The TopUpNet mock records an initial `pending` result and updates it when asynchronous processing finishes.
+
+It stores the final result before attempting callback delivery. This allows status queries to recover the result even when callback delivery fails.
+
+The status adapter maps provider results into the shared application statuses.
+
+## 5. Common Payment Status Contract
+
+All three adapters normalize provider-specific responses into:
+
+| Status | Meaning |
+|---|---|
+| `PAID` | The provider confirms that the payment succeeded |
+| `REFUSED` | The provider confirms that the payment was rejected |
+| `PENDING` | The provider is still processing the payment |
+| `UNAVAILABLE` | The provider cannot currently provide a definitive answer |
+
+The shared type is declared in:
+
+`src/biller-integration/clients/biller-client.interface.ts`
+
+`BaseBillerClient` performs the common status normalization and temporary transport-failure handling.
+
+Temporary communication failures must not be interpreted as definitive payment refusal.
+
+### Payment Processing connection
+
+`BillerIntegrationService.queryStatus()` selects the correct provider service through `BillerAdapterFactory`.
+
+`PaymentProcessingModule` registers this service as the implementation of `BILLER_STATUS_PORT`.
+
+`RequeryService` uses the original payment reference to retrieve the provider's result.
+
+- `PAID` resolves the payment as Completed.
+- `REFUSED` resolves the payment as Failed, followed by the required hold release.
+- `PENDING` leaves the payment Unknown.
+- `UNAVAILABLE` leaves the payment Unknown.
+
+Unknown payments retain their held funds until a definitive outcome is available. Status queries never submit another payment request.
+
+## 6. Shared Error and Timeout Handling
+
+The base client defines normalized error types:
+
+| Error | Meaning |
+|---|---|
+| `BillerConfigurationError` | Missing or invalid provider configuration |
+| `BillerTimeoutError` | Request exceeded the configured timeout |
+| `BillerTransportError` | Network or transport failure |
+| `BillerHttpError` | Non-success HTTP response |
+| `BillerProtocolError` | Invalid or unexpected provider response |
+| `BillerOperationNotSupportedError` | Provider does not support the requested operation |
+
+The default outbound request timeout is 10,000 ms.
+
+Temporary transport failures, timeouts and selected temporary HTTP failures during a status query are normalized to `UNAVAILABLE`. Unexpected protocol errors remain errors so that invalid provider responses are not silently accepted.
+
+The integration layer reports provider outcomes. Payment Processing owns the payment state machine, wallet holds, refunds and final financial decisions.
+
+## 7. Configuration
+
+The main configuration is supplied by `docker-compose.billers.yml` and environment variables.
+
+| Variable | Purpose |
+|---|---|
+| `ELECTROCO_BASE_URL` | ElectroCo mock base URL |
+| `ELECTROCO_INQUIRY_PATH` | ElectroCo inquiry path |
+| `ELECTROCO_PAYMENT_PATH` | ElectroCo payment path |
+| `ELECTROCO_STATUS_PATH` | Optional ElectroCo status-query path override |
+| `ELECTROCO_API_SECRET` | Local ElectroCo signing secret |
+| `AQUACO_BASE_URL` | AquaCo mock base URL |
+| `AQUACO_INQUIRY_PATH` | AquaCo inquiry path |
+| `AQUACO_PAYMENT_PATH` | AquaCo payment path |
+| `AQUACO_STATUS_PATH` | AquaCo status-query path |
+| `AQUACO_INQUIRY_SOAP_ACTION` | AquaCo inquiry SOAP action |
+| `AQUACO_PAYMENT_SOAP_ACTION` | AquaCo payment SOAP action |
+| `AQUACO_STATUS_SOAP_ACTION` | AquaCo status SOAP action |
+| `TOPUPNET_BASE_URL` | TopUpNet mock base URL |
+| `TOPUPNET_PAYMENT_PATH` | TopUpNet payment path |
+| `TOPUPNET_STATUS_PATH` | TopUpNet status-query collection path |
+| `BILLER_REQUEST_TIMEOUT_MS` | Shared provider request timeout |
+| `AQUACO_DELAY_MS` | AquaCo mock processing delay |
+| `TOPUPNET_CALLBACK_DELAY_MS` | TopUpNet callback delay |
+| `TOPUPNET_DUPLICATE_CALLBACKS` | Enables duplicate callback simulation |
+| `TOPUPNET_CALLBACK_SECRET` | Optional callback authentication secret |
+
+The local Compose configuration supplies internal Docker service URLs for the three mock billers. Do not commit real credentials or production secrets.
+
+## 8. Running the Mock Environment
 
 From the repository root:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.billers.yml config --services
 docker compose -f docker-compose.yml -f docker-compose.billers.yml up -d --build
+```
+
+Check services:
+
+```powershell
 docker compose -f docker-compose.yml -f docker-compose.billers.yml ps
 ```
 
-Expected services: `db`, `app`, `electroco-mock`, `aquaco-mock`, and `topupnet-mock`.
-
-Health checks:
+Check mock health:
 
 ```powershell
 Invoke-RestMethod http://localhost:4101/health
@@ -176,89 +341,54 @@ Invoke-RestMethod http://localhost:4102/health
 Invoke-RestMethod http://localhost:4103/health
 ```
 
-Build PayLink and run the adapter-to-mock contract smoke test:
+Build the TypeScript application:
 
 ```powershell
 npm run build
+```
+
+Run the existing adapter-to-mock smoke test:
+
+```powershell
 $env:ELECTROCO_API_SECRET = "local-only-electroco-secret"
 node scripts/biller-mock-contract-smoke.cjs
 ```
 
-Run the slow ElectroCo timeout check:
+Run the slow ElectroCo timeout fixture:
 
 ```powershell
 node scripts/biller-mock-contract-smoke.cjs --slow
 ```
 
-The verified slow check uses the 12-second ElectroCo fixture and the default 10-second PayLink timeout. It confirms the adapter throws `BillerTimeoutError`. Payment Processing must later map that timeout to the `Unknown` payment state and retain the wallet hold; the adapter itself does not own payment states or wallet balances.
+The recorded smoke-test results confirm ElectroCo signing and piaster conversion, AquaCo XML inquiry and overpayment handling, TopUpNet initial asynchronous acceptance, and the ElectroCo timeout fixture.
 
-## 5. Error and timeout behavior
+The current smoke script does not by itself prove full end-to-end TopUpNet callback delivery or successful ElectroCo status recovery. Those scenarios require separate tests using a real PayLink payment and its original payment reference.
 
-`BaseBillerClient` normalizes shared transport behavior:
+## 9. Testing
 
-- Missing or invalid provider endpoint configuration produces `BillerConfigurationError`.
-- Fetch timeout/abort produces `BillerTimeoutError`.
-- Network failures produce `BillerTransportError`.
-- Non-2xx HTTP responses produce `BillerHttpError` with provider, status and response body context.
-- Empty or malformed response bodies produce `BillerProtocolError`.
+The related unit and integration tests include:
 
-Each adapter then normalizes provider-specific business statuses and response fields. For example, AquaCo's `OVERPAYMENT` response becomes a normalized `FAILED` payment result with its response code and message.
+- `tests/electroco.adapter.spec.ts`
+- `tests/aquaco.adapter.spec.ts`
+- `tests/topupnet.adapter.spec.ts`
+- `tests/electroco.service.spec.ts`
+- `tests/aquaco.service.spec.ts`
+- `tests/topupnet.service.spec.ts`
+- `tests/biller-adapter.factory.spec.ts`
+- `tests/biller-callback.service.spec.ts`
+- `tests/payments.async.spec.ts`
+- `tests/requery.service.spec.ts`
 
-The timeout exception is only the integration-layer signal. The required payment outcome (`Unknown`, customer-facing processing response and retained funds hold) belongs in Payment Processing and is not satisfied by the adapter timeout test alone.
+The project test suite also includes PostgreSQL-backed tests for payment lifecycle, idempotency, concurrent wallet operations, callbacks and re-query handling.
 
-## 6. ElectroCo API v2 change request
+Dedicated tests for the new status-query methods should verify all four normalized outcomes for each adapter, including a temporary network failure and an invalid provider response.
 
-The brief's change request requires ElectroCo-specific field-name changes, amount conversion from pounds to piasters, and signing every request. The implementation keeps these changes inside `ElectroCoAdapter`:
+## 10. Known Limitations
 
-- Adds `api_version: 2` and the v2 request field names (`request_ref`, `payment_ref`, `service_code`, `customer_fields`).
-- Sends `amount_piasters` as an integer string.
-- Uses `Decimal` to convert EGP to piasters and piasters to EGP.
-- Signs the exact JSON payload with HMAC-SHA256 and sends the digest in `X-Signature`.
-- Requires `ELECTROCO_API_SECRET` and fails fast when it is missing.
+- Mock payment-status records are stored in memory and are lost when the corresponding mock server restarts.
+- Mock endpoint formats are project-defined and are not evidence of compatibility with actual provider production APIs.
+- Local SMS, email and push delivery is simulated.
+- AquaCo currently uses regular-expression-based XML parsing; complex production XML should be handled with a dedicated XML parser.
+- Full end-to-end callback delivery and status recovery should be verified separately from adapter-level smoke tests.
 
-The current source-tree review identifies the following v2-specific implementation and verification touchpoints:
-
-| Role | File |
-|---|---|
-| Production adapter logic | `src/biller-integration/adapters/electroco.adapter.ts` |
-| Adapter unit tests | `tests/electroco.adapter.spec.ts` |
-| ElectroCo mock contract | `mock-billers/electroco/server.js` |
-| ElectroCo mock container | `mock-billers/electroco/Dockerfile` |
-| Compose URL/secret wiring | `docker-compose.billers.yml` |
-| Real HTTP contract smoke test | `scripts/biller-mock-contract-smoke.cjs` |
-
-**Git-verified changed-file list:** The ZIP snapshot used for this review does not include `.git`, so it cannot establish the exact commit-range file list. Before submitting the change-request report, run these commands in the actual repository and use the output from the commit (or commit range) that introduced the ElectroCo v2 change:
-
-```powershell
-# Find commits that touched the ElectroCo adapter.
-git log --follow --oneline -- src/biller-integration/adapters/electroco.adapter.ts
-
-# After identifying the relevant v2 commit, list every file changed by it.
-git show --format= --name-status <V2_COMMIT_HASH>
-
-# If the v2 change spans a commit range, compare the baseline and final v2 commit.
-git diff --name-status <BASELINE_COMMIT>..<V2_COMMIT>
-```
-
-For the change-request evidence, also show that files outside the Integration adapter/mock/test/config scope were unchanged in that commit range. Do not claim the table above is the exact Git diff until it has been checked against the local Git history.
-
-## 7. Current verification and remaining integration work
-
-The following checks have been run successfully against the project-owned Docker mocks:
-
-- ElectroCo v2 signed inquiry; piasters normalized to EGP 125.50.
-- ElectroCo v2 payment; EGP converted to piasters and request signed.
-- AquaCo SOAP-style inquiry; XML response normalized.
-- AquaCo overpayment rejected with `OVERPAYMENT`.
-- TopUpNet immediate `accepted` response normalized to `PENDING`.
-- ElectroCo 12-second response exceeded the configured timeout and produced `BillerTimeoutError`.
-
-Remaining work before calling the overall integration workflow complete:
-
-1. Add the TopUpNet callback HTTP receiver in PayLink.
-2. Persist callback/event identifiers and make duplicate callbacks idempotent.
-3. Connect callback outcomes to a persisted Payment and the payment state machine.
-4. Connect integration metadata selected from Biller Catalog to `BillerIntegrationService` (the DTOs already carry `externalServiceCode`).
-5. Verify the payment workflow keeps wallet funds held on timeout and releases them on a confirmed failure.
-
-The adapter package and mock smoke tests are an integration foundation; they do not by themselves complete Payment Processing or the full eight hard-case acceptance suite.
+These limitations describe the boundary between the academic mock environment and a production bill-payment integration.
