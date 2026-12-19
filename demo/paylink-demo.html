@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayLink Demo</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #1c2330; --muted: #6b7485; --line: #dfe3ea;
+    --accent: #1f6feb; --ok: #1a7f37; --bad: #c62828; --warn: #b26a00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #101828; color: #fff; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  header label { font-size: 13px; color: #c7cfdd; display: flex; flex-direction: column; gap: 2px; }
+  header input { padding: 6px 8px; border-radius: 6px; border: 1px solid #344054; background: #1d2939; color: #fff; width: 230px; }
+  #health { margin-left: auto; padding: 4px 12px; border-radius: 999px; font-size: 13px; background: #344054; cursor: pointer; }
+  #health.up { background: var(--ok); } #health.down { background: var(--bad); }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; padding: 20px 24px; align-items: start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  section h2 { margin: 0 0 10px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .num { background: var(--accent); color: #fff; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  input, select, textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: #fff; }
+  textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; width: 100%; min-height: 100px; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: #e8ecf3; color: var(--ink); }
+  button.good { background: var(--ok); }
+  button.bad { background: var(--bad); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .chip { background: #eef3ff; border: 1px solid #c9d8ff; color: #153e8a; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; text-align: left; }
+  .chip.sel { background: #153e8a; color: #fff; }
+  .chip small { display: block; opacity: .7; font-size: 11px; }
+  .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+  .kv div { background: #f7f9fc; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .kv b { display: block; font-size: 20px; }
+  .kv span { font-size: 12px; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .badge { padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; background: var(--muted); }
+  .badge.COMPLETED { background: var(--ok); } .badge.FAILED, .badge.REJECTED { background: var(--bad); }
+  .badge.REFUNDED { background: #7b3fe4; } .badge.UNKNOWN { background: var(--warn); }
+  #log { position: sticky; top: 12px; max-height: calc(100vh - 40px); overflow: auto; }
+  .entry { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .entry .head { padding: 6px 10px; font: 600 13px ui-monospace, Consolas, monospace; display: flex; gap: 8px; background: #f0f3f8; }
+  .entry .head .s2 { color: var(--ok); } .entry .head .s4, .entry .head .s5, .entry .head .se { color: var(--bad); }
+  .entry pre { margin: 0; padding: 8px 10px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; }
+  .entry pre.req { background: #fafbfd; color: #475066; border-bottom: 1px dashed var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>PayLink Demo</h1>
+  <label>API base URL <input id="base" value=""></label>
+  <span id="health">health: ?</span>
+</header>
+
+<main>
+<div>
+  <section>
+    <h2><span class="num">1</span> Customer and wallet</h2>
+    <div class="row">
+      <label class="field">Customer user ID <input id="userId" size="38" placeholder="customer.userId from the seed output"></label>
+      <label class="field">Wallet ID <input id="walletId" size="38" placeholder="customer.walletId from the seed output"></label>
+    </div>
+    <div class="row">
+      <label class="field">Top-up amount <input id="topup" value="1000.00" size="10"></label>
+      <button id="btnTopup">Top up</button>
+      <button class="secondary" id="btnBalance">Refresh balance</button>
+      <button class="secondary" id="btnTx">Ledger</button>
+    </div>
+    <div class="kv">
+      <div><b id="balAvail">-</b><span>Available</span></div>
+      <div><b id="balHeld">-</b><span>Held</span></div>
+      <div><b id="balTotal">-</b><span>Total</span></div>
+    </div>
+    <div id="txTable"></div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span> Biller and service</h2>
+    <div class="row">
+      <button id="btnBillers">Load billers</button>
+      <button class="secondary" id="btnFields">Show input fields</button>
+    </div>
+    <div class="chips" id="billerChips"></div>
+    <label class="field">Selected biller service ID <input id="serviceId" size="38"></label>
+    <div id="fields" class="hint"></div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span> Pay a bill</h2>
+    <div class="row">
+      <label class="field">Amount (EGP) <input id="amount" value="350.00" size="10"></label>
+      <label class="field">Meter / account value <input id="inputValue" value="123456789" size="20"></label>
+      <button class="good" id="btnOk">Use success value</button>
+      <button class="bad" id="btnFail">Use DECLINED value</button>
+    </div>
+    <p class="hint">Success meter: <code>123456789</code>. Refused meter: <code>METER-DECLINED</code> (ElectroCo mock). The bodies below are filled in automatically and can be edited.</p>
+    <div class="row">
+      <label class="field">Idempotency key <input id="key" size="22"></label>
+      <button class="secondary" id="btnNewKey">New key</button>
+    </div>
+    <label class="field">Inquiry body (POST /payments/inquiry)
+      <textarea id="inqBody">{
+  "billerServiceId": "{{serviceId}}",
+  "customerInputs": {{inputs}}
+}</textarea>
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button id="btnInquiry">Run inquiry</button>
+      <button class="secondary" id="btnQuote">Show fee and total</button>
+    </div>
+    <div class="kv" id="quote" style="display:none">
+      <div><b id="qAmount">-</b><span>Amount</span></div>
+      <div><b id="qFee">-</b><span>Service fee</span></div>
+      <div><b id="qTotal">-</b><span>Total</span></div>
+    </div>
+    <label class="field">Payment body (POST /payments)
+      <textarea id="payBody">{
+  "customerUserId": "{{userId}}",
+  "billerServiceId": "{{serviceId}}",
+  "amount": "{{amount}}",
+  "customerInputs": {{inputs}}
+}</textarea>
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button id="btnPay">Pay</button>
+      <button class="secondary" id="btnPayAgain">Resend same key</button>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span> Payment status</h2>
+    <div class="row">
+      <label class="field">Payment reference <input id="reference" size="34"></label>
+      <button id="btnStatus">Check status</button>
+      <button class="secondary" id="btnWatch">Auto-refresh (2s)</button>
+    </div>
+    <div>Status: <span id="statusBadge" class="badge">-</span></div>
+    <div id="history" style="margin-top:8px"></div>
+  </section>
+
+  <section>
+    <h2><span class="num">5</span> Notifications</h2>
+    <div class="row"><button id="btnNotif">Load notifications for customer</button></div>
+    <div id="notifs"></div>
+  </section>
+</div>
+
+<aside>
+  <section id="log">
+    <h2>Request log <button class="secondary" id="btnClear" style="margin-left:auto;padding:4px 10px">Clear</button></h2>
+    <div id="entries"><p class="hint">Every call appears here with its request and response.</p></div>
+  </section>
+</aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+};
+// When served by the app itself (http://localhost:3000/demo/), use the same origin.
+$('base').value = location.protocol.startsWith('http') ? location.origin : 'http://localhost:3000';
+['userId', 'walletId', 'serviceId', 'reference', 'topup', 'amount', 'inputValue'].forEach((id) => {
+  const v = store.get('paylink.' + id);
+  if (v !== null) $(id).value = v;
+  $(id).addEventListener('input', () => store.set('paylink.' + id, $(id).value));
+});
+const newKey = () => 'demo-' + Date.now().toString(36);
+$('key').value = newKey();
+$('btnNewKey').onclick = () => { $('key').value = newKey(); };
+$('btnOk').onclick = () => { $('inputValue').value = '123456789'; store.set('paylink.inputValue', '123456789'); };
+$('btnFail').onclick = () => { $('inputValue').value = 'METER-DECLINED'; store.set('paylink.inputValue', 'METER-DECLINED'); };
+
+let fieldKeys = [];
+const inputsJson = () => {
+  const keys = fieldKeys.length ? fieldKeys : ['meterNumber'];
+  const o = {};
+  keys.forEach((k) => { o[k] = $('inputValue').value.trim(); });
+  return JSON.stringify(o);
+};
+const fill = (text) => text
+  .replaceAll('{{walletId}}', $('walletId').value.trim())
+  .replaceAll('{{userId}}', $('userId').value.trim())
+  .replaceAll('{{serviceId}}', $('serviceId').value.trim())
+  .replaceAll('{{amount}}', $('amount').value.trim())
+  .replaceAll('{{key}}', $('key').value.trim())
+  .replaceAll('{{reference}}', $('reference').value.trim())
+  .replaceAll('{{inputs}}', inputsJson());
+const enc = (s) => encodeURIComponent(s.trim());
+
+function logEntry(method, path, reqBody, status, resBody, ms) {
+  const box = $('entries');
+  if (box.querySelector('p.hint')) box.innerHTML = '';
+  const e = document.createElement('div');
+  e.className = 'entry';
+  const head = document.createElement('div');
+  head.className = 'head';
+  head.textContent = method + ' ' + path;
+  const st = document.createElement('span');
+  st.className = status === 0 ? 'se' : 's' + String(status)[0];
+  st.style.marginLeft = 'auto';
+  st.textContent = (status === 0 ? 'NETWORK ERROR' : status) + ' · ' + ms + 'ms';
+  head.appendChild(st);
+  e.appendChild(head);
+  if (reqBody) {
+    const rq = document.createElement('pre');
+    rq.className = 'req';
+    rq.textContent = reqBody;
+    e.appendChild(rq);
+  }
+  const rs = document.createElement('pre');
+  rs.textContent = typeof resBody === 'string' ? resBody : JSON.stringify(resBody, null, 2);
+  e.appendChild(rs);
+  box.prepend(e);
+}
+
+async function api(method, path, body, extraHeaders, quiet) {
+  const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
+  const opts = { method, headers };
+  let reqLog = null;
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    opts.body = typeof body === 'string' ? body : JSON.stringify(body);
+    let pretty = opts.body;
+    try { pretty = JSON.stringify(JSON.parse(opts.body), null, 2); } catch (e) { /* keep raw */ }
+    reqLog = (extraHeaders && extraHeaders['Idempotency-Key'] ? 'Idempotency-Key: ' + extraHeaders['Idempotency-Key'] + '\n' : '') + pretty;
+  }
+  const url = $('base').value.replace(/\/+$/, '') + path;
+  const t0 = performance.now();
+  try {
+    const res = await fetch(url, opts);
+    const text = await res.text();
+    let data = text;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { /* plain text */ }
+    if (!quiet || !res.ok) logEntry(method, path, reqLog, res.status, data === null ? '(empty body)' : data, Math.round(performance.now() - t0));
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    logEntry(method, path, reqLog, 0, String(err) + '\n\nIf this page is not served by the app, enable CORS in main.ts (app.enableCors()).', Math.round(performance.now() - t0));
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+async function run(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } finally { btn.disabled = false; }
+}
+
+function firstDefined(obj, keys) {
+  for (const k of keys) if (obj && obj[k] !== undefined && obj[k] !== null) return obj[k];
+  return undefined;
+}
+function firstArray(data, keys) {
+  if (Array.isArray(data)) return data;
+  const named = firstDefined(data, keys);
+  if (Array.isArray(named)) return named;
+  if (data && typeof data === 'object') {
+    for (const v of Object.values(data)) if (Array.isArray(v)) return v;
+  }
+  return [];
+}
+
+function renderTable(target, rows) {
+  target.textContent = '';
+  if (!Array.isArray(rows) || rows.length === 0) { target.textContent = 'No rows.'; return; }
+  const cols = Object.keys(rows[0]).filter((c) => typeof rows[0][c] !== 'object').slice(0, 7);
+  const table = document.createElement('table');
+  const thead = table.createTHead().insertRow();
+  cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; thead.appendChild(th); });
+  const tbody = table.createTBody();
+  rows.slice(0, 15).forEach((r) => {
+    const tr = tbody.insertRow();
+    cols.forEach((c) => { tr.insertCell().textContent = r[c] === null || r[c] === undefined ? '' : String(r[c]); });
+  });
+  target.appendChild(table);
+}
+
+// Health
+async function checkHealth() {
+  try {
+    const res = await fetch($('base').value.replace(/\/+$/, '') + '/health');
+    $('health').textContent = 'health: ' + (res.ok ? 'UP' : res.status);
+    $('health').className = res.ok ? 'up' : 'down';
+  } catch (e) {
+    $('health').textContent = 'health: DOWN';
+    $('health').className = 'down';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 10000);
+$('health').onclick = checkHealth;
+$('base').addEventListener('change', checkHealth);
+
+// 1. Wallet
+async function refreshBalance() {
+  const r = await api('GET', '/wallets/' + enc($('walletId').value) + '/balance');
+  if (r.ok && r.data) {
+    const a = parseFloat(r.data.available);
+    const h = parseFloat(r.data.held);
+    $('balAvail').textContent = r.data.available ?? '-';
+    $('balHeld').textContent = r.data.held ?? '-';
+    $('balTotal').textContent = isNaN(a) || isNaN(h) ? '-' : (a + h).toFixed(2);
+  }
+}
+$('btnBalance').onclick = (e) => run(e.target, refreshBalance);
+$('btnTopup').onclick = (e) => run(e.target, async () => {
+  await api('POST', '/wallets/' + enc($('walletId').value) + '/top-up',
+    { amount: $('topup').value.trim(), method: 'CARD_SIMULATED' },
+    { 'Idempotency-Key': 'topup-' + newKey() });
+  await refreshBalance();
+});
+$('btnTx').onclick = (e) => run(e.target, async () => {
+  const r = await api('GET', '/wallets/' + enc($('walletId').value) + '/transactions?page=1&limit=10');
+  if (r.ok) renderTable($('txTable'), firstArray(r.data, ['items', 'data', 'transactions', 'results']));
+});
+
+// 2. Billers and services
+const pick = (o, keys) => firstDefined(o, keys);
+$('btnBillers').onclick = (e) => run(e.target, async () => {
+  const r = await api('GET', '/biller-catalog/billers');
+  const billers = firstArray(r.data, ['items', 'data', 'billers']);
+  const chips = $('billerChips');
+  chips.textContent = '';
+  for (const b of billers) {
+    const billerId = pick(b, ['billerId', 'biller_id', 'id']);
+    const billerName = pick(b, ['billerName', 'biller_name', 'name']) || billerId;
+    const sr = await api('GET', '/biller-catalog/billers/' + enc(String(billerId)) + '/services', undefined, undefined, true);
+    firstArray(sr.data, ['items', 'data', 'services']).forEach((s) => {
+      const id = pick(s, ['billerServiceId', 'biller_service_id', 'id']);
+      const svc = pick(s, ['serviceName', 'service_name', 'name', 'externalServiceCode', 'external_service_code']) || '';
+      const c = document.createElement('div');
+      c.className = 'chip';
+      c.textContent = billerName + (svc ? ' – ' + svc : '');
+      const small = document.createElement('small');
+      small.textContent = id;
+      c.appendChild(small);
+      c.onclick = () => {
+        $('serviceId').value = id;
+        store.set('paylink.serviceId', id);
+        chips.querySelectorAll('.chip').forEach((x) => x.classList.remove('sel'));
+        c.classList.add('sel');
+        fieldKeys = [];
+      };
+      chips.appendChild(c);
+    });
+  }
+});
+$('btnFields').onclick = (e) => run(e.target, async () => {
+  const r = await api('GET', '/biller-catalog/biller-services/' + enc($('serviceId').value) + '/input-fields');
+  if (r.ok) {
+    const rows = firstArray(r.data, ['items', 'data', 'fields']);
+    fieldKeys = rows.map((f) => pick(f, ['fieldKey', 'field_key', 'key'])).filter(Boolean);
+    $('fields').textContent = 'Input fields: ' + (fieldKeys.join(', ') || '(none)') + ' (filled into the request bodies automatically)';
+  }
+});
+
+// 3. Quote, inquiry, payment
+function bodyOf(id) {
+  const txt = fill($(id).value);
+  try { JSON.parse(txt); } catch (err) { alert('Body is not valid JSON: ' + err.message); return null; }
+  return txt;
+}
+$('btnQuote').onclick = (e) => run(e.target, async () => {
+  const r = await api('GET', '/fees/quote?billerServiceId=' + enc($('serviceId').value) + '&amount=' + enc($('amount').value));
+  if (r.ok && r.data) {
+    $('quote').style.display = '';
+    $('qAmount').textContent = r.data.amount ?? '-';
+    $('qFee').textContent = r.data.fee ?? '-';
+    $('qTotal').textContent = r.data.total ?? '-';
+  }
+});
+$('btnInquiry').onclick = (e) => run(e.target, async () => {
+  const b = bodyOf('inqBody');
+  if (b) await api('POST', '/payments/inquiry', b);
+});
+function findRef(d) {
+  if (!d || typeof d !== 'object') return undefined;
+  const direct = firstDefined(d, ['reference', 'paymentReference', 'paymentRef', 'payment_reference']);
+  if (direct) return direct;
+  for (const v of Object.values(d)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const inner = findRef(v);
+      if (inner) return inner;
+    }
+  }
+  return undefined;
+}
+async function pay() {
+  const b = bodyOf('payBody');
+  if (!b) return;
+  const r = await api('POST', '/payments', b, { 'Idempotency-Key': $('key').value.trim() });
+  const ref = findRef(r.data);
+  if (ref) { $('reference').value = ref; store.set('paylink.reference', ref); await checkStatus(); }
+  await refreshBalance();
+}
+$('btnPay').onclick = (e) => run(e.target, pay);
+$('btnPayAgain').onclick = (e) => run(e.target, pay);
+
+// 4. Status
+const STATES = ['INITIATED', 'FUNDS_HELD', 'SENT_TO_BILLER', 'COMPLETED', 'FAILED', 'UNKNOWN', 'REJECTED', 'REFUNDED'];
+function findState(d) {
+  if (!d || typeof d !== 'object') return undefined;
+  const direct = firstDefined(d, ['paymentState', 'payment_state', 'state', 'status']);
+  if (typeof direct === 'string') return direct;
+  for (const v of Object.values(d)) {
+    if (typeof v === 'string' && STATES.includes(v.toUpperCase())) return v;
+  }
+  for (const v of Object.values(d)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const inner = findState(v);
+      if (inner) return inner;
+    }
+  }
+  return undefined;
+}
+async function checkStatus() {
+  const r = await api('GET', '/payments/' + enc($('reference').value));
+  if (!r.ok || !r.data) return false;
+  const status = String(findState(r.data) || '?').toUpperCase();
+  const badge = $('statusBadge');
+  badge.textContent = status;
+  badge.className = 'badge ' + status;
+  const hist = firstArray(r.data, ['history', 'stateHistory', 'paymentStateHistory']);
+  if (hist.length) renderTable($('history'), hist); else $('history').textContent = '';
+  return ['COMPLETED', 'REFUNDED', 'REJECTED'].includes(status);
+}
+$('btnStatus').onclick = (e) => run(e.target, async () => { await checkStatus(); await refreshBalance(); });
+let timer = null;
+$('btnWatch').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $('btnWatch').textContent = 'Auto-refresh (2s)'; return; }
+  $('btnWatch').textContent = 'Stop auto-refresh';
+  timer = setInterval(async () => {
+    const done = await checkStatus();
+    await refreshBalance();
+    if (done) { clearInterval(timer); timer = null; $('btnWatch').textContent = 'Auto-refresh (2s)'; }
+  }, 2000);
+};
+
+// 5. Notifications
+$('btnNotif').onclick = (e) => run(e.target, async () => {
+  const r = await api('GET', '/notifications/customers/' + enc($('userId').value));
+  if (r.ok) renderTable($('notifs'), firstArray(r.data, ['items', 'data', 'notifications']));
+});
+
+$('btnClear').onclick = () => { $('entries').innerHTML = '<p class="hint">Every call appears here with its request and response.</p>'; };
+</script>
+</body>
+</html>
