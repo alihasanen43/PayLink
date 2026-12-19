@@ -1,24 +1,129 @@
-# PayLink project-owned biller mock servers
+# PayLink
 
-This patch adds three runnable mock billers and a Docker Compose overlay. It does not alter the app's existing `docker-compose.yml`; use the overlay file alongside it.
+PayLink is a bill-payment and digital-wallet backend developed as a university year-work project. It allows customers to pay electricity, water and mobile bills through a wallet, while supporting transaction fees, agent commissions, fraud checks, asynchronous callbacks and payment reconciliation.
 
-## Why these wire contracts exist
+## 1. Technology Stack
 
-The project brief specifies each provider's protocol and required behavior, but it does not provide exact JSON property names, XML element names, signature header names, or cryptographic algorithms. The adapters already in this repository use the wire shapes implemented here. These mocks therefore define a **project-owned, documented contract** for exercising those adapters. They are not claims about any real external provider API.
+- **Language:** TypeScript
+- **Framework:** NestJS
+- **Database:** PostgreSQL 16
+- **ORM:** TypeORM
+- **Monetary calculations:** decimal.js
+- **Validation:** class-validator and class-transformer
+- **API documentation:** Swagger / OpenAPI
+- **Testing:** Jest
+- **Deployment:** Docker and Docker Compose
+- **CI/CD:** GitHub Actions
 
-## Start
+## 2. Main Modules
+
+| Module | Responsibility |
+|---|---|
+| Accounts and Wallet | Customer and agent accounts, verification, wallets, ledger entries and top-ups |
+| Biller Catalog | Billers, services, input fields and service amount limits |
+| Payment Processing | Payment lifecycle, idempotency, payment orchestration and fraud checks |
+| Biller Integration | Provider adapters, bill inquiries, payments, status queries and callback normalization |
+| Fees and Commissions | Fixed, percentage, tiered and promotional fees, and agent commissions |
+| Notifications | Payment notifications and retry handling |
+| Reconciliation | Settlement comparison, discrepancies and reconciliation results |
+| Events | Transactional event outbox, event subscriptions and background event processing |
+| Audit | Records of financial and administrative actions |
+
+## 3. Architecture
+
+PayLink uses a **Layered Modular Monolith** as its main application architecture. Responsibilities are divided into independently organized modules with defined interfaces.
+
+Notifications and Reconciliation use an event-driven approach through a PostgreSQL-backed outbox and a separate background worker. This allows asynchronous processing and retries without making notification delivery part of the payment transaction.
+
+### Communication
+
+- Synchronous module calls are used for the core payment and wallet operations.
+- Payment events are written to the transactional outbox.
+- The background worker processes notification and reconciliation jobs.
+- Failed jobs are retried according to the configured retry policy.
+- Reconciliation results are consumed by Payment Processing and acknowledged after successful application.
+
+See `docs/adr/` for the architecture decisions and alternatives.
+
+## 4. Design Patterns
+
+| Pattern | Implementation | Purpose |
+|---|---|---|
+| State | `src/payment-processing/domain/` | Controls valid payment lifecycle transitions |
+| Chain of Responsibility | `src/payment-processing/fraud/` | Runs independent fraud rules |
+| Strategy | `src/fees/strategies/` | Supports different fee-calculation algorithms |
+| Adapter | `src/biller-integration/adapters/` | Hides provider-specific protocols |
+| Factory | `src/biller-integration/biller-adapter.factory.ts` | Selects the appropriate biller service |
+| Observer / Outbox | `src/events/` | Publishes and processes application events |
+| Command | `src/payment-processing/requery.service.ts` | Encapsulates scheduled payment status re-queries |
+
+Pattern implementation notes and AI critiques are maintained in `docs/patterns/`.
+
+## 5. Payment Processing
+
+Payments follow the lifecycle defined in the project brief:
+
+`INITIATED → FUNDS_HELD → SENT_TO_BILLER`
+
+A biller response or later status result determines the outcome:
+
+- `COMPLETED`: payment confirmed.
+- `FAILED`: biller refused or did not receive the payment.
+- `UNKNOWN`: no definitive response was received.
+- `REJECTED`: payment rejected before being sent to the biller.
+- `REFUNDED`: a failed payment's held funds have been released.
+
+Completed, Rejected and Refunded are final states. Unknown payments are not automatically refunded. Their funds remain held until a definitive result is received.
+
+Payment Processing includes idempotency, wallet concurrency protection, daily limits, velocity checks and blocked-account checks.
+
+## 6. Biller Integrations
+
+Three project-owned mock billers are provided:
+
+| Biller | Protocol | Integration |
+|---|---|---|
+| ElectroCo | REST / JSON | Signed API v2, integer piasters and status queries |
+| AquaCo | SOAP-style XML / HTTP | XML requests, provider-specific response handling and status queries |
+| TopUpNet | REST / JSON | Asynchronous acceptance, callbacks and status queries |
+
+The adapters normalize provider-specific results into common application-facing contracts.
+
+Status queries use the original payment reference. They do not submit another payment request.
+
+The mock contracts are project-defined interfaces for the assignment, not claims about real external provider APIs.
+
+See `docs/mock-billers.md` for endpoint details and local testing instructions.
+
+## 7. Running the Project
+
+### Requirements
+
+- Node.js 22 or later
+- Docker Desktop with Docker Compose
+- Git
+
+### Start the application, database and mock billers
 
 From the repository root:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.billers.yml config --services
 docker compose -f docker-compose.yml -f docker-compose.billers.yml up -d --build
+```
+
+Check the services:
+
+```powershell
 docker compose -f docker-compose.yml -f docker-compose.billers.yml ps
 ```
 
-Expected additional services: `electroco-mock`, `aquaco-mock`, and `topupnet-mock`.
+Check application health:
 
-Health checks:
+```powershell
+Invoke-RestMethod http://localhost:3000/health
+```
+
+Check the mock billers:
 
 ```powershell
 Invoke-RestMethod http://localhost:4101/health
@@ -26,68 +131,48 @@ Invoke-RestMethod http://localhost:4102/health
 Invoke-RestMethod http://localhost:4103/health
 ```
 
-## Project-owned mock contracts
+### API documentation
 
-### ElectroCo v2 (REST/JSON, default fast response)
+When Swagger is enabled, open:
 
-- `POST /api/v2/inquiry`
-- `POST /api/v2/payments`
-- Requires `X-Signature`, an HMAC-SHA256 hex digest of the exact raw JSON request body, using `ELECTROCO_API_SECRET`.
-- Requests must include `api_version: 2`; inquiry uses `request_ref`, `service_code`, `customer_fields.meterNumber`; payment uses `payment_ref`, `service_code`, `amount_piasters` as an integer string, and `customer_fields`.
-- Inquiry returns the bill amount as piasters (`12550` = EGP 125.50).
-- Payment responds immediately with `paid` unless the deterministic test meter `METER-DECLINED` is supplied.
-- Deterministic timeout fixture: `customer_fields.meterNumber = "SLOW-12S"` delays the response by 12 seconds. With the default 10-second PayLink timeout this should throw `BillerTimeoutError`; Payment Processing must later map that to `Unknown` while retaining the hold.
-- `NOT-FOUND` returns a meter-not-found response.
+`http://localhost:3000/api-docs`
 
-### AquaCo (SOAP-style XML/HTTP, default 2.5-second response)
+### Stop the stack
 
-- `POST /soap/inquiry`
-- `POST /soap/payment`
-- Requires XML request body and uses the configured `SOAPAction` values.
-- Accepts the adapter's `<Field><Name>...</Name><Value>...</Value></Field>` field representation.
-- Bill amount fixture is EGP 125.50.
-- Payments above EGP 125.50 return `Status=Rejected`, `ErrorCode=OVERPAYMENT`, and a clear message. Equal or smaller payments are accepted.
-- `AQUACO_DELAY_MS` can tune the delay within the brief's 2–4 second behavior (default 2500).
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.billers.yml down
+```
 
-### TopUpNet (REST/JSON, asynchronous)
+The command above preserves the PostgreSQL volume. Use `-v` only when you intentionally want to remove the database volume.
 
-- `POST /payments`
-- Immediately responds HTTP 202 with `status=accepted` and an external reference.
-- Sends a callback after `TOPUPNET_CALLBACK_DELAY_MS` (default 120000 ms / 2 minutes) to the request's `callback_url`.
-- Callback fields are `paymentReference`, `externalPaymentReference`, `eventId`, and `status` (`success` or `failed`).
-- A `phoneNumber` ending in `0000` produces a failed callback; other phone numbers produce success.
-- Set `TOPUPNET_DUPLICATE_CALLBACKS=true` to send the same callback event twice for duplicate-callback handling tests.
+## 8. Running Tests
 
-## Notes / current limitations
+Install dependencies:
 
-- The TopUpNet callback receiver is not yet implemented in the PayLink app snapshot used to prepare this patch. Until that route exists, the mock will log a callback delivery error/HTTP 404. The mock is ready to exercise it once Payment Processing adds the callback endpoint and persistent deduplication.
-- ElectroCo's HMAC-SHA256 and `X-Signature` are choices for this project-owned mock contract, because the brief only says that requests must be signed; it does not prescribe a specific algorithm/header.
-- These mocks deliberately do not implement Payment Processing, wallet holds, notification delivery, reconciliation, or callback persistence.
-- The app does not depend on mock health to start. A provider outage therefore does not prevent the main application from starting; individual provider calls fail independently.
+```powershell
+npm ci
+```
 
-## Exercise the actual compiled PayLink adapters against the mocks
-
-After rebuilding the app locally so `dist/` is current and starting the Compose overlay, run from the repository root:
+Build:
 
 ```powershell
 npm run build
-$env:ELECTROCO_API_SECRET = "local-only-electroco-secret"
-node scripts/biller-mock-contract-smoke.cjs
 ```
 
-The script imports the compiled adapter classes from `dist/` and uses real HTTP requests to the three containers (not a mocked `fetch`). It verifies ElectroCo inquiry/payment and signature, AquaCo inquiry and overpayment rejection, and TopUpNet's immediate asynchronous acknowledgement. Add `--slow` to test the 12-second ElectroCo mock response against the default 10-second client timeout:
+Lint:
 
 ```powershell
-node scripts/biller-mock-contract-smoke.cjs --slow
+npm run lint
 ```
 
-If you override `ELECTROCO_API_SECRET` in your Compose `.env`, set the same value in the PowerShell environment before running the smoke script. The TopUpNet final callback is intentionally not asserted yet because the PayLink callback receiver is part of the upcoming Payment Processing work.
+Run the complete test suite:
 
-## Notifications and reconciliation
+```powershell
+npm test -- --runInBand
+```
 
-See [Member 4 delivery plan](docs/member-4-plan.md), [module operation](docs/notifications-reconciliation.md) and [architecture quality analysis](docs/architecture-quality.md). The Compose stack includes a separate event worker. Payment event integration and real notification delivery still require team coordination.
-## Member 1: accounts and wallet API
-
+Run domain coverage:
+## Member 1: Accounts and Wallet API
 The accounts API registers BASIC customer accounts and initializes their EGP
 wallets. The wallet API exposes balance, transaction history, top-up, refund-review,
 and daily-paid-total routes; the fee API exposes `GET /fees/quote`. Swagger
@@ -109,3 +194,54 @@ it blank. The main-branch deployment job injects the repository secret through
 a temporary Compose override.
 Swagger is enabled by default outside production. Set `SWAGGER_ENABLED=true` to
 enable it in production.
+```powershell
+npm run test:cov:domain -- --runInBand
+```
+
+The test runner provisions a temporary PostgreSQL 16 container when `TEST_DATABASE_URL` is not configured and Docker is available. PostgreSQL integration tests are mandatory and are not silently skipped when the database is unavailable.
+
+The domain coverage requirement is at least 70% line coverage.
+
+## 9. Configuration
+
+Copy `.env.example` to `.env` when local overrides are needed.
+
+The optional mock-biller configuration is documented in `.env.billers.example`.
+
+Important settings include:
+
+- `ELECTROCO_API_SECRET`
+- `BILLER_REQUEST_TIMEOUT_MS`
+- `AQUACO_DELAY_MS`
+- `TOPUPNET_CALLBACK_DELAY_MS`
+- `TOPUPNET_DUPLICATE_CALLBACKS`
+- `TOPUPNET_CALLBACK_SECRET`
+- `PAYLINK_PUBLIC_URL`
+- `PAYMENT_REQUERY_POLL_MS`
+
+Do not commit real credentials or secrets.
+
+## 10. Documentation
+
+| Document | Purpose |
+|---|---|
+| `docs/adr/` | Architecture Decision Records |
+| `docs/design/` | System design diagrams |
+| `docs/prompt-log.md` | AI prompts, decisions and critiques |
+| `docs/patterns/` | Design-pattern implementation reviews |
+| `docs/payment-processing.md` | Payment lifecycle and processing |
+| `docs/biller-integration.md` | Biller adapter architecture |
+| `docs/mock-billers.md` | Mock biller contracts and setup |
+| `docs/notifications-reconciliation.md` | Event-driven integration |
+| `docs/testing.md` | Testing strategy and verification |
+| `docs/member-4-plan.md` | Notifications and Reconciliation implementation |
+
+## 11. Known Limitations
+
+- Mock billers store payment statuses in memory. Their status history is lost if a mock server restarts.
+- Provider contracts are project-owned mock contracts and do not establish compatibility with real external providers.
+- Notification delivery uses local simulation rather than real SMS, email or push gateways.
+- NetCo batch integration is optional in the project brief and is not part of the three live mock integrations.
+- Support block/unblock API ownership remains a cross-module dependency; the payment-side fraud checks read active account-block records.
+
+This repository is part of an academic project. The mock environment is intended for local development and demonstration, not production financial transactions.

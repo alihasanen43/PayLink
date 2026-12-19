@@ -9,6 +9,7 @@ import {
   TopUpNetCallbackPayload,
 } from '../dto/biller-payment.dto';
 import { BillerProviderService } from './biller-provider.service.interface';
+import { BillerPaymentStatus } from '../clients/biller-client.interface';
 
 @Injectable()
 export class TopUpNetService implements BillerProviderService {
@@ -23,6 +24,11 @@ export class TopUpNetService implements BillerProviderService {
   pay(request: BillerPaymentRequest): Promise<BillerPaymentResult> {
     return this.adapter.pay(request);
   }
+  queryPaymentStatus(
+  paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  return this.adapter.queryPaymentStatus(paymentReference);
+}
 
   normalizeCallback(payload: TopUpNetCallbackPayload): NormalizedBillerCallback {
     return this.adapter.normalizeCallback(payload);

@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { DataSource } from 'typeorm';
-import dataSource from '../src/database/data-source';
 import { CommissionService } from '../src/fees/commission.service';
 import { FeeCalculatorService } from '../src/fees/fee-calculator.service';
 import { FeeStrategyRegistry } from '../src/fees/fee-strategy.registry';
@@ -37,16 +36,42 @@ interface PaymentFixtureOptions {
   completedAt?: Date | null;
 }
 
-const describePostgres = process.env.DATABASE_URL ? describe : describe.skip;
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
-describePostgres('PostgreSQL financial hard cases', () => {
+describe('PostgreSQL financial hard cases', () => {
   let database: DataSource;
+  let adminUrl: string;
+  let databaseName: string;
   let commissionService: CommissionService;
   let feeCalculator: FeeCalculatorService;
   let ledgerService: LedgerService;
   let walletService: WalletService;
 
   beforeAll(async () => {
+    if (!TEST_DATABASE_URL) {
+      throw new Error(
+        'TEST_DATABASE_URL is required for the PostgreSQL hard-case tests. Run npm test (which provisions PostgreSQL with Docker) or set TEST_DATABASE_URL to a PostgreSQL test server.',
+      );
+    }
+    adminUrl = TEST_DATABASE_URL;
+
+    // Use a private database so this suite never shares state with other suites.
+    databaseName = `paylink_hard_${randomUUID().replace(/-/g, '')}`;
+    const admin = new DataSource({ type: 'postgres', url: adminUrl });
+    await admin.initialize();
+    try {
+      await admin.query(`CREATE DATABASE "${databaseName}"`);
+    } finally {
+      await admin.destroy();
+    }
+
+    const url = new URL(adminUrl);
+    url.pathname = `/${databaseName}`;
+    // The shared data source reads DATABASE_URL when it is first imported,
+    // so set it before the (deliberately lazy) import below.
+    process.env.DATABASE_URL = url.toString();
+    const { default: dataSource } = await import('../src/database/data-source');
+
     database = dataSource;
     await database.initialize();
     await database.runMigrations();
@@ -67,13 +92,22 @@ describePostgres('PostgreSQL financial hard cases', () => {
       new AuditService(database),
       commissionService,
     );
-  }, 30_000);
+  }, 60_000);
 
   afterAll(async () => {
     if (database?.isInitialized) {
       await database.destroy();
     }
-  });
+    if (databaseName && adminUrl) {
+      const admin = new DataSource({ type: 'postgres', url: adminUrl });
+      await admin.initialize();
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+      } finally {
+        await admin.destroy();
+      }
+    }
+  }, 30_000);
 
   const createBillerService = async (): Promise<BillableServiceFixture> => {
     const suffix = randomUUID();
@@ -215,7 +249,7 @@ describePostgres('PostgreSQL financial hard cases', () => {
         billAmount,
         serviceFee,
         totalAmount,
-        options.paymentState ?? 'PENDING',
+        options.paymentState ?? 'INITIATED',
         options.completedAt ?? null,
         options.billerServiceId,
         options.feeRuleId,

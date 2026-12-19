@@ -4,6 +4,7 @@ import { BillerInquiryRequest, BillerInquiryResult } from '../dto/biller-inquiry
 import { BillerCode } from '../dto/biller-code.enum';
 import { BillerPaymentRequest, BillerPaymentResult } from '../dto/biller-payment.dto';
 import { BillerProviderService } from './biller-provider.service.interface';
+import { BillerPaymentStatus } from '../clients/biller-client.interface';
 
 @Injectable()
 export class AquaCoService implements BillerProviderService {
@@ -19,4 +20,9 @@ export class AquaCoService implements BillerProviderService {
     // AquaCo's SOAP error codes and rejection are normalized by its adapter.
     return this.adapter.pay(request);
   }
+  queryPaymentStatus(
+  paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  return this.adapter.queryPaymentStatus(paymentReference);
+}
 }

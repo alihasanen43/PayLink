@@ -3,6 +3,9 @@
 services:
   app:
     environment:
+      AQUACO_STATUS_PATH: /soap/payment-status
+      AQUACO_STATUS_SOAP_ACTION: PaymentStatus
+      TOPUPNET_STATUS_PATH: /payments
       ELECTROCO_BASE_URL: http://electroco-mock:4101
       ELECTROCO_INQUIRY_PATH: /api/v2/inquiry
       ELECTROCO_PAYMENT_PATH: /api/v2/payments

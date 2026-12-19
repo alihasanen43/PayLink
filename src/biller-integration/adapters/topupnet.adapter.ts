@@ -3,6 +3,7 @@ import { BaseBillerClient } from '../clients/base-biller-client';
 import { BillerOperationNotSupportedError, BillerProtocolError } from '../clients/biller-client.errors';
 import { BillerCode } from '../dto/biller-code.enum';
 import { BillerInquiryRequest, BillerInquiryResult } from '../dto/biller-inquiry.dto';
+import { BillerPaymentStatus } from '../clients/biller-client.interface';
 import {
   BillerPaymentRequest,
   BillerPaymentResult,
@@ -14,6 +15,12 @@ interface TopUpNetPaymentResponse {
   status?: string;
   reference?: string;
   code?: string;
+  message?: string;
+}
+
+interface TopUpNetStatusResponse {
+  status?: string;
+  reference?: string;
   message?: string;
 }
 
@@ -73,6 +80,32 @@ export class TopUpNetAdapter extends BaseBillerClient {
     throw new BillerProtocolError(`Unrecognized TopUpNet status: ${response.status ?? 'missing'}`, this.billerCode);
   }
 
+  async queryPaymentStatus(
+  paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  if (!paymentReference.trim()) {
+    throw new BillerProtocolError(
+      'TopUpNet status query requires a payment reference',
+      this.billerCode,
+    );
+  }
+
+  const baseUrl = this.endpoint(
+    'TOPUPNET_BASE_URL',
+    'TOPUPNET_STATUS_PATH',
+    '/payments',
+  ).replace(/\/+$/, '');
+
+  const response = await this.queryStatusSafely(
+    () => this.getJson<TopUpNetStatusResponse>(
+      `${baseUrl}/${encodeURIComponent(paymentReference)}/status`,
+    ),
+  );
+
+  return response
+    ? this.normalizePaymentStatus(response.status)
+    : 'UNAVAILABLE';
+}
   normalizeCallback(payload: TopUpNetCallbackPayload): NormalizedBillerCallback {
     // Callback bodies come from an external HTTP request, so validate them at runtime.
     // TypeScript interfaces alone cannot guarantee that an incoming JSON body is valid.

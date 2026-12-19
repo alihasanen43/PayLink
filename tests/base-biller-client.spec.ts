@@ -15,6 +15,9 @@ import {
   BillerPaymentRequest,
   BillerPaymentResult,
 } from '../src/biller-integration/dto/biller-payment.dto';
+import type {
+  BillerPaymentStatus,
+} from '../src/biller-integration/clients/biller-client.interface';
 
 /** Exposes the protected helpers without changing production visibility. */
 class TestBillerClient extends BaseBillerClient {
@@ -30,6 +33,12 @@ class TestBillerClient extends BaseBillerClient {
     return Promise.resolve({} as BillerPaymentResult);
   }
 
+  queryPaymentStatus(
+  _paymentReference: string,
+): Promise<BillerPaymentStatus> {
+  void _paymentReference;
+  return Promise.resolve('UNAVAILABLE');
+}
   getEndpoint(baseUrlEnv: string, pathEnv: string, defaultPath: string): string {
     return this.endpoint(baseUrlEnv, pathEnv, defaultPath);
   }

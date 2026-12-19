@@ -6,10 +6,12 @@ import {
   BillerTransportError,
 } from './biller-client.errors';
 import { BillerCode } from '../dto/biller-code.enum';
-import { BillerClient } from './biller-client.interface';
 import { BillerInquiryRequest, BillerInquiryResult } from '../dto/biller-inquiry.dto';
 import { BillerPaymentRequest, BillerPaymentResult } from '../dto/biller-payment.dto';
-
+import {
+  BillerClient,
+  BillerPaymentStatus,
+} from './biller-client.interface';
 /**
  * Shared HTTP utilities. Concrete adapters extend this class and implement
  * the BillerClient contract using each biller's own protocol and field names.
@@ -41,6 +43,113 @@ export abstract class BaseBillerClient implements BillerClient {
     const configured = Number(process.env.BILLER_REQUEST_TIMEOUT_MS || 10_000);
     return Number.isFinite(configured) && configured > 0 ? configured : 10_000;
   }
+
+  protected async getJson<T>(url: string): Promise<T> {
+    let response: Response;
+
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(this.timeoutMs()),
+      });
+    } catch (error: unknown) {
+      const name =
+        error && typeof error === 'object' && 'name' in error
+          ? String((error as { name?: unknown }).name)
+          : '';
+
+      if (name === 'TimeoutError' || name === 'AbortError') {
+        throw new BillerTimeoutError(
+          `${this.billerCode} status request timed out`,
+          this.billerCode,
+        );
+      }
+
+      throw new BillerTransportError(
+        `${this.billerCode} status transport failed`,
+        this.billerCode,
+      );
+    }
+
+    const body = await response.text();
+
+    if (!response.ok) {
+      throw new BillerHttpError(this.billerCode, response.status, body);
+    }
+
+    if (!body.trim()) {
+      throw new BillerProtocolError('Empty status response', this.billerCode);
+    }
+
+    try {
+      return JSON.parse(body) as T;
+    } catch {
+      throw new BillerProtocolError('Invalid status JSON', this.billerCode);
+    }
+  }
+
+  protected async queryStatusSafely<T>(
+  query: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await query();
+  } catch (error: unknown) {
+    if (
+      error instanceof BillerTimeoutError ||
+      error instanceof BillerTransportError ||
+      (
+        error instanceof BillerHttpError &&
+        (
+          error.statusCode === 404 ||
+          error.statusCode === 408 ||
+          error.statusCode === 429 ||
+          error.statusCode >= 500
+        )
+      )
+    ) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+protected normalizePaymentStatus(status: unknown): BillerPaymentStatus {
+  if (typeof status !== 'string') {
+    throw new BillerProtocolError(
+      'Missing payment status',
+      this.billerCode,
+    );
+  }
+
+  switch (status.trim().toLowerCase()) {
+    case 'paid':
+    case 'success':
+    case 'completed':
+      return 'PAID';
+
+    case 'refused':
+    case 'rejected':
+    case 'failed':
+    case 'declined':
+      return 'REFUSED';
+
+    case 'pending':
+    case 'processing':
+    case 'accepted':
+      return 'PENDING';
+
+    case 'unavailable':
+      return 'UNAVAILABLE';
+
+    default:
+      throw new BillerProtocolError(
+        `Unrecognized payment status: ${status}`,
+        this.billerCode,
+      );
+  }
+}
 
   protected async postJson<T>(
     url: string,
@@ -126,4 +235,5 @@ export abstract class BaseBillerClient implements BillerClient {
     }
     return responseBody;
   }
+  abstract queryPaymentStatus(paymentReference: string,): Promise<BillerPaymentStatus>;
 }

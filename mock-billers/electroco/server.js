@@ -5,6 +5,7 @@ const { createHmac, timingSafeEqual } = require('node:crypto');
 
 const PORT = Number(process.env.PORT || 4101);
 const SECRET = process.env.ELECTROCO_API_SECRET || 'local-only-electroco-secret';
+const paymentStatuses = new Map();
 
 function sendJson(res, statusCode, body) {
   const encoded = JSON.stringify(body);
@@ -56,7 +57,14 @@ async function handle(req, res) {
     return sendJson(res, 200, { status: 'ok', biller: 'ElectroCo', apiVersion: 2 });
   }
 
-  if (req.method !== 'POST' || !['/api/v2/inquiry', '/api/v2/payments'].includes(req.url)) {
+  if (
+  req.method !== 'POST' ||
+  ![
+    '/api/v2/inquiry',
+    '/api/v2/payments',
+    '/api/v2/payments/status',
+  ].includes(req.url)
+) {
     return sendJson(res, 404, { error: 'Not found' });
   }
 
@@ -76,12 +84,27 @@ async function handle(req, res) {
     return sendJson(res, 400, { error: 'Invalid JSON' });
   }
 
+  if (req.url === '/api/v2/payments/status') {
+  if (
+    payload.api_version !== 2 ||
+    typeof payload.payment_ref !== 'string' ||
+    !payload.payment_ref.trim()
+  ) {
+    return sendJson(res, 400, {
+      error: 'Invalid payment status query',
+    });
+  }
+
+  return sendJson(res, 200, {
+    status: paymentStatuses.get(payload.payment_ref) || 'unavailable',
+    external_reference: `ECO-PAY-${payload.payment_ref}`,
+  });
+}
   if (payload.api_version !== 2 || !payload.service_code || !payload.customer_fields) {
     return sendJson(res, 400, { error: 'Invalid ElectroCo v2 request' });
   }
 
   const meterNumber = String(payload.customer_fields.meterNumber || '');
-  if (meterNumber === 'SLOW-12S') await delay(12_000);
 
   if (req.url === '/api/v2/inquiry') {
     if (!meterNumber || meterNumber === 'NOT-FOUND') {
@@ -100,25 +123,44 @@ async function handle(req, res) {
     });
   }
 
-  if (!/^\d+$/.test(String(payload.amount_piasters || ''))) {
-    return sendJson(res, 400, { error: 'amount_piasters must be a non-negative integer string' });
-  }
+  if (
+  !/^\d+$/.test(String(payload.amount_piasters || '')) ||
+  !payload.payment_ref
+) {
+  return sendJson(res, 400, {
+    error: 'Valid payment_ref and amount_piasters are required',
+  });
+}
+
+paymentStatuses.set(payload.payment_ref, 'pending');
+
+if (meterNumber === 'SLOW-12S') {
+  await delay(12_000);
+}
 
   if (meterNumber === 'METER-DECLINED') {
-    return sendJson(res, 200, {
-      status: 'failed',
-      external_reference: `ECO-PAY-${payload.payment_ref}`,
-      response_code: 'PAYMENT_DECLINED',
-      message: 'ElectroCo declined this payment',
-    });
-  }
+  paymentStatuses.set(payload.payment_ref, 'refused');
+
+  if (res.destroyed || res.writableEnded) return;
 
   return sendJson(res, 200, {
-    status: 'paid',
+    status: 'failed',
     external_reference: `ECO-PAY-${payload.payment_ref}`,
-    response_code: '00',
-    message: 'Payment completed immediately',
+    response_code: 'PAYMENT_DECLINED',
+    message: 'ElectroCo declined this payment',
   });
+}
+
+  paymentStatuses.set(payload.payment_ref, 'paid');
+
+if (res.destroyed || res.writableEnded) return;
+
+return sendJson(res, 200, {
+  status: 'paid',
+  external_reference: `ECO-PAY-${payload.payment_ref}`,
+  response_code: '00',
+  message: 'Payment completed immediately',
+});
 }
 
 const server = http.createServer((req, res) => {

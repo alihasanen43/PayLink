@@ -21,6 +21,7 @@ import { CreateServiceInputFieldTable1797521100000 } from './migrations/17975211
 import { SeedFinancialConfiguration1797521200000 } from './migrations/1797521200000-seed-financial-configuration';
 import { CreateAccountBlockTable1797521300000 } from './migrations/1797521300000-create-account-block-table';
 import { CreateEventsNotificationsReconciliation1797521200000 } from './migrations/1797521200000-create-events-notifications-reconciliation';
+import { CreatePaymentProcessingTables1797521300000 } from './migrations/1797521300000-create-payment-processing-tables';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
 import { CreateWalletDatabaseFoundation1734451100000 } from './migrations/1734451100000-create-wallet-database-foundation';
 import { AddTopUpAuditAndMoneyPrecision1797520800000 } from './migrations/1797520800000-add-top-up-audit-and-money-precision';
@@ -69,6 +70,7 @@ const dataSource = new DataSource({
     SeedFinancialConfiguration1797521200000,
     CreateAccountBlockTable1797521300000,
     CreateEventsNotificationsReconciliation1797521200000,
+    CreatePaymentProcessingTables1797521300000,
   ],
   synchronize: false,
 });

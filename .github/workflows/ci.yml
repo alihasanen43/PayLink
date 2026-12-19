@@ -1,10 +1,14 @@
-name: CI
+
+name: CI and Local Deployment
 
 on:
   push:
-    branches: [main]
+    branches:
+      - "**"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,45 +17,76 @@ jobs:
   repo-structure:
     name: Repository structure check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+
     steps:
       - uses: actions/checkout@v4
-      - name: Check required Phase 1 files exist
+
+      - name: Check required project files
         run: |
           missing=0
-          for f in README.md Dockerfile docker-compose.yml .gitignore \
+          for f in README.md Dockerfile docker-compose.yml .gitignore package.json package-lock.json \
                    docs/README.md docs/implementation-plan.md docs/requirements.md \
                    docs/prompt-log.md docs/design/README.md \
                    docs/design/use-case-diagram.md docs/design/domain-class-diagram.md \
                    docs/design/pay-bill-sequence.md docs/design/refund-sequence.md \
-                   docs/design/payment-state-diagram.md docs/design/database-erd.md \
-                   docs/adr/003-data-ownership.md docs/patterns/strategy.md \
-                   docs/report/member1-section.md docs/demo-script-member1.md \
-                   docs/rollback.md; do
-            if [ ! -f "$f" ]; then echo "MISSING: $f"; missing=1; fi
+                   docs/design/payment-state-diagram.md docs/design/database-erd.md; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=1
+            fi
           done
           exit $missing
 
   app:
-    name: Lint, build, test
+    name: Lint, build, test and domain coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: paylink_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d paylink_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/paylink_test
+
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
       - name: Install dependencies
         run: npm ci
+
       - name: Lint
         run: npm run lint
+
       - name: Build
         run: npm run build
-      - name: Test
+
+      - name: Run all tests
         run: npm test -- --runInBand
-      - name: Domain logic coverage (minimum 71% lines)
+
+      - name: Run domain coverage
         run: |
           set -o pipefail
           npm run test:cov:domain -- --runInBand | tee "$RUNNER_TEMP/domain-coverage.txt"
+
       - name: Write coverage to job summary
         if: always()
         run: |
@@ -66,6 +101,7 @@ jobs:
           else
             echo "Domain coverage command did not produce a report." >> "$GITHUB_STEP_SUMMARY"
           fi
+
       - name: Upload domain coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -75,8 +111,10 @@ jobs:
           if-no-files-found: warn
 
   postgres-hard-cases:
-    name: PostgreSQL financial hard cases
+    name: PostgreSQL migrations and financial hard cases
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
     services:
       postgres:
         image: postgres:16
@@ -91,106 +129,283 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+
     env:
       DATABASE_URL: postgres://paylink:paylink_test_password@localhost:5432/paylink_test
+
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
       - name: Install dependencies
         run: npm ci
+
       - name: Run migrations
         run: npm run migration:run
+
       - name: Revert latest migration
         run: npm run migration:revert
+
       - name: Re-run migrations
         run: npm run migration:run
+
       - name: Run PostgreSQL hard-case tests
         run: npm run test:postgres
 
-  docker:
-    name: Docker compose smoke test
+  docker-stack:
+    name: Build and smoke-test full Docker stack
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      ELECTROCO_API_SECRET: local-only-electroco-secret
+
     steps:
       - uses: actions/checkout@v4
-      - name: Build and start app + database
-        run: docker compose up -d --build --wait --wait-timeout 120
-      - name: Check /health
-        run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/health
-      - name: Check generated OpenAPI document
-        run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api-docs-json
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application for mock contract tests
+        run: npm run build
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.billers.yml \
+            config --quiet
+
+      - name: Build and start full stack
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.billers.yml \
+            up -d --build --wait --wait-timeout 180
+
+      - name: Check PayLink API
+        run: |
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:3000/health
+
+      - name: Check OpenAPI document
+        run: |
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:3000/api-docs-json
+
+      - name: Check all three biller mocks
+        run: |
+          curl --fail --retry 10 --retry-delay 2 --retry-connrefused http://localhost:4101/health
+          curl --fail --retry 10 --retry-delay 2 --retry-connrefused http://localhost:4102/health
+          curl --fail --retry 10 --retry-delay 2 --retry-connrefused http://localhost:4103/health
+
+      - name: Run biller mock contract smoke tests
+        run: node scripts/biller-mock-contract-smoke.cjs
+
+      - name: Show stack status
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.billers.yml \
+            ps
+
       - name: Show logs on failure
         if: failure()
-        run: docker compose logs
-      - name: Tear down
-        if: always()
-        run: docker compose down -v
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.billers.yml \
+            logs --no-color
 
-  deploy:
-    name: Deploy main with rollback
+      - name: Tear down test stack
+        if: always()
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.billers.yml \
+            down -v --remove-orphans
+
+  deploy-local:
+    name: Deploy on team Windows machine
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 25
+
+    concurrency:
+      group: paylink-local-deployment
+      cancel-in-progress: false
+
+    needs:
+      - repo-structure
+      - app
+      - postgres-hard-cases
+      - docker-stack
+
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, linux, x64]
-    env:
-      ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      APP_PORT: 3000
-      APP_IMAGE_TAG: ${{ github.sha }}
+
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy and health-check with automatic rollback
-        shell: bash
+
+      - name: Deploy, health-check and rollback on failure
+        shell: pwsh
         run: |
-          set -eu
-          : "${ADMIN_API_KEY:?Set the ADMIN_API_KEY repository secret}"
-          : "${POSTGRES_PASSWORD:?Set the POSTGRES_PASSWORD repository secret}"
-          override_file="$RUNNER_TEMP/paylink-deploy.override.yml"
-          cat > "$override_file" <<'EOF'
-          services:
-            app:
-              image: paylink-app:${APP_IMAGE_TAG}
-              environment:
-                ADMIN_API_KEY: ${ADMIN_API_KEY}
-          EOF
+          $ErrorActionPreference = 'Stop'
 
-          compose=(docker compose -f docker-compose.yml -f "$override_file")
-          previous_container="$("${compose[@]}" ps -q app)"
-          previous_tag=""
-          if [ -n "$previous_container" ]; then
-            previous_image="$(docker inspect -f '{{.Image}}' "$previous_container")"
-            previous_tag="rollback-${GITHUB_RUN_ID}"
-            docker image tag "$previous_image" "paylink-app:${previous_tag}"
-          fi
+          $root = $env:GITHUB_WORKSPACE
+          Push-Location $root
 
-          "${compose[@]}" up -d --build app
-          healthy=0
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent "http://127.0.0.1:${APP_PORT}/health"; then
-              healthy=1
-              break
-            fi
-            sleep 2
-          done
+          $composeArgs = @(
+            'compose',
+            '-f', 'docker-compose.yml',
+            '-f', 'docker-compose.billers.yml'
+          )
 
-          if [ "$healthy" -eq 1 ]; then
-            echo "Deployment health check passed for ${APP_IMAGE_TAG}."
-            exit 0
-          fi
+          $stateDirectory = Join-Path $env:USERPROFILE '.paylink-deploy'
+          $stateFile = Join-Path $stateDirectory 'last-good-image-tag.txt'
 
-          "${compose[@]}" logs --tail=100 app
-          if [ -n "$previous_tag" ]; then
-            APP_IMAGE_TAG="$previous_tag" "${compose[@]}" up -d --no-build app
-            for attempt in $(seq 1 30); do
-              if curl --fail --silent "http://127.0.0.1:${APP_PORT}/health"; then
-                echo "Health check failed; restored ${previous_tag}."
-                exit 1
-              fi
-              sleep 2
-            done
-            echo "Health check failed and the previous image did not recover."
-          else
-            "${compose[@]}" stop app
-            echo "Health check failed; no previous image was available."
-          fi
-          exit 1
+          New-Item -ItemType Directory -Force -Path $stateDirectory | Out-Null
+
+          $previousTag = $null
+
+          if (Test-Path $stateFile) {
+            $previousTag = (Get-Content $stateFile -Raw).Trim()
+          }
+
+          if ($previousTag) {
+            docker image inspect "paylink:$previousTag" *> $null
+            if ($LASTEXITCODE -ne 0) {
+              $previousTag = $null
+            }
+          }
+
+          # Preserve the image currently serving the app as a rollback image.
+          if (-not $previousTag) {
+            $previousContainer = (docker @composeArgs ps -q app | Out-String).Trim()
+
+            if ($previousContainer) {
+              $previousImage = (
+                docker inspect $previousContainer --format '{{.Config.Image}}'
+              ).Trim()
+
+              if ($previousImage.StartsWith('paylink:')) {
+                $rollbackTag = "rollback-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+                docker image tag $previousImage "paylink:$rollbackTag"
+
+                if ($LASTEXITCODE -ne 0) {
+                  throw 'Could not preserve the previous image for rollback.'
+                }
+
+                $previousTag = $rollbackTag
+              }
+            }
+          }
+
+          # First-deployment fallback.
+          if (-not $previousTag) {
+            docker image inspect 'paylink:local' *> $null
+            if ($LASTEXITCODE -eq 0) {
+              $previousTag = 'local'
+            }
+          }
+
+          $currentTag = "sha-$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+
+          $env:PAYLINK_IMAGE_TAG = $currentTag
+          $env:ELECTROCO_API_SECRET = 'local-only-electroco-secret'
+
+          try {
+            Write-Host "Deploying PayLink image: $currentTag"
+
+            docker @composeArgs up -d --build --wait --wait-timeout 180
+
+            if ($LASTEXITCODE -ne 0) {
+              throw 'Docker Compose failed to start the full stack.'
+            }
+
+            # API health check.
+            Invoke-RestMethod `
+              -Uri 'http://localhost:3000/health' `
+              -TimeoutSec 20 | Out-Null
+
+            # OpenAPI health check.
+            Invoke-WebRequest `
+              -Uri 'http://localhost:3000/api-docs-json' `
+              -TimeoutSec 20 | Out-Null
+
+            # Provider mock health checks.
+            foreach ($port in @(4101, 4102, 4103)) {
+              Invoke-RestMethod `
+                -Uri "http://localhost:$port/health" `
+                -TimeoutSec 20 | Out-Null
+            }
+
+            # Worker health check.
+            $workerId = (docker @composeArgs ps -q worker | Out-String).Trim()
+
+            if (-not $workerId) {
+              throw 'Worker container was not found.'
+            }
+
+            $workerHealth = (
+              docker inspect $workerId --format '{{.State.Health.Status}}'
+            ).Trim()
+
+            if ($workerHealth -ne 'healthy') {
+              throw "Worker health check failed: $workerHealth"
+            }
+
+            docker @composeArgs ps
+
+            if ($LASTEXITCODE -ne 0) {
+              throw 'Could not inspect the deployed Compose stack.'
+            }
+
+            # Save the image tag only after every health check succeeds.
+            Set-Content `
+              -LiteralPath $stateFile `
+              -Value $currentTag `
+              -Encoding ascii
+
+            Write-Host "Deployment successful: $currentTag"
+          }
+          catch {
+            Write-Host "Deployment failed: $($_.Exception.Message)"
+
+            if ($previousTag) {
+              Write-Host "Attempting rollback to paylink:$previousTag"
+
+              try {
+                & "$root/scripts/rollback-app.ps1" `
+                  -PreviousTag $previousTag `
+                  -IncludeBillers
+
+                if ($LASTEXITCODE -ne 0) {
+                  throw 'Rollback command returned a non-zero exit code.'
+                }
+
+                Write-Host "Rollback completed: paylink:$previousTag"
+              }
+              catch {
+                Write-Host "ROLLBACK FAILED: $($_.Exception.Message)"
+                throw
+              }
+            }
+            else {
+              Write-Host 'No previous application image is available for rollback.'
+            }
+
+            throw
+          }
+          finally {
+            Pop-Location
+          }

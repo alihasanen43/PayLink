@@ -54,12 +54,15 @@ The publisher can use the owning transaction's manager. Jobs use leases and
 retry up to four attempts including the initial attempt. Exhausted jobs remain
 failed for investigation. Consumers use stable event keys and payment versions.
 
-Payment Processing should publish payment.updated using EventBus.publishPayment
-in the payment transaction. Reconciliation owns its projection and emits
-reconciliation.result into the outbox. Payment Processing can read results
-through EventBus.reconciliationResults and must apply them idempotently through
-its own state and wallet services. The consumer and acknowledgement policy
-remain to be integrated by Member 3.
+Payment Processing publishes versioned `payment.updated` snapshots through
+`EventBus.publishPayment` using the payment transaction's manager. Reconciliation
+maintains its own projection and emits `reconciliation.result` candidates into
+the outbox. `ReconciliationResultConsumer` reads unacknowledged candidates,
+applies them through `PaymentsService.applyBillerOutcome` (which coordinates the
+payment state and Wallet ledger in one transaction), and acknowledges each
+result only after that operation succeeds. An unacknowledged result is retried
+on a later poll. The real biller status-query adapter remains a separate
+Member 2 dependency; it is not specified by the supplied biller mock contract.
 
 The notification provider is a local simulator. External delivery adapters
 and provider-side idempotency remain future integration work. The worker is
