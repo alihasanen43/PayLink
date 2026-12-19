@@ -3,10 +3,13 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupSwagger } from './openapi';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
+
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
-
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.useStaticAssets(join(process.cwd(), 'demo'), { prefix: '/demo' });
   // Validate DTOs consistently across all controllers.
   app.useGlobalPipes(
     new ValidationPipe({
