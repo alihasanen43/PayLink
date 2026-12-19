@@ -1,17 +1,24 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Payment Processing tables (ADR-003: owned by Payment Processing, except
- * ACCOUNT_BLOCK which the fraud chain writes through its own data port).
+ * Payment Processing tables.
+ *
+ * ACCOUNT_BLOCK is owned by the Accounts module.
+ * Payment Processing accesses account blocks through its data port.
  *
  * Deviations from docs/design/database-erd.md, recorded in docs/payment-processing.md:
  *  - payment.customer_inputs (jsonb) replaces the PAYMENT_INPUT_VALUE table.
  *  - IDEMPOTENCY_RECORD has no stored_result column: a repeated request returns the
  *    payment's current state, which is always at least as fresh as a stored copy.
- *  - Limit and rule values come from configuration (environment), not from
- *    PAYMENT_LIMIT_CONFIG / PAYMENT_RULE_CONFIG tables.
+ *  - Limit and rule values come from configuration (environment, see
+ *    payment-rules.config.ts), not from PAYMENT_LIMIT_CONFIG / PAYMENT_RULE_CONFIG
+ *    tables. payment_limit_config (seeded by SeedFinancialConfiguration1797521200000)
+ *    still exists with the same default values but is NOT read by Payment Processing,
+ *    so editing that table does not change payment limits.
  */
-export class CreatePaymentProcessingTables1797521300000 implements MigrationInterface {
+export class CreatePaymentProcessingTables1797521300000
+  implements MigrationInterface
+{
   name = 'CreatePaymentProcessingTables1797521300000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
@@ -32,6 +39,7 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
           FOREIGN KEY ("principal_user_id") REFERENCES "user_account"("user_id")
       )
     `);
+
     await queryRunner.query(`
       ALTER TABLE "payment"
         ADD COLUMN "idempotency_record_id" uuid,
@@ -44,10 +52,12 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
           'INITIATED','FUNDS_HELD','SENT_TO_BILLER','COMPLETED',
           'FAILED','UNKNOWN','REJECTED','REFUNDED'))
     `);
+
     await queryRunner.query(`
       CREATE INDEX "IDX_payment_customer_created"
       ON "payment" ("customer_user_id", "created_at")
     `);
+
     await queryRunner.query(`
       CREATE TABLE "payment_state_history" (
         "state_history_id" uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -62,9 +72,12 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
           REFERENCES "payment"("payment_id")
       )
     `);
+
     await queryRunner.query(`
-      CREATE INDEX "IDX_state_history_payment" ON "payment_state_history" ("payment_id", "changed_at")
+      CREATE INDEX "IDX_state_history_payment"
+      ON "payment_state_history" ("payment_id", "changed_at")
     `);
+
     await queryRunner.query(`
       CREATE TABLE "requery_attempt" (
         "requery_attempt_id" uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -81,10 +94,13 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
           REFERENCES "payment"("payment_id")
       )
     `);
+
     await queryRunner.query(`
-      CREATE INDEX "IDX_requery_due" ON "requery_attempt" ("scheduled_for")
+      CREATE INDEX "IDX_requery_due"
+      ON "requery_attempt" ("scheduled_for")
       WHERE "attempted_at" IS NULL
     `);
+
     await queryRunner.query(`
       CREATE TABLE "biller_callback" (
         "callback_id" uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -107,39 +123,14 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
           REFERENCES "payment"("payment_id")
       )
     `);
-    await queryRunner.query(`
-      CREATE TABLE "account_block" (
-        "account_block_id" uuid NOT NULL DEFAULT gen_random_uuid(),
-        "account_id" uuid NOT NULL,
-        "created_by_user_id" uuid,
-        "lifted_by_user_id" uuid,
-        "block_source" character varying(30) NOT NULL,
-        "reason" character varying(500) NOT NULL,
-        "blocked_at" TIMESTAMP NOT NULL DEFAULT now(),
-        "blocked_until" TIMESTAMP,
-        "lifted_at" TIMESTAMP,
-        CONSTRAINT "PK_account_block" PRIMARY KEY ("account_block_id"),
-        CONSTRAINT "CHK_account_block_source" CHECK ("block_source" IN ('VELOCITY_RULE', 'SUPPORT')),
-        CONSTRAINT "FK_account_block_account" FOREIGN KEY ("account_id")
-          REFERENCES "user_account"("user_id"),
-        CONSTRAINT "FK_account_block_created_by" FOREIGN KEY ("created_by_user_id")
-          REFERENCES "user_account"("user_id"),
-        CONSTRAINT "FK_account_block_lifted_by" FOREIGN KEY ("lifted_by_user_id")
-          REFERENCES "user_account"("user_id")
-      )
-    `);
-    await queryRunner.query(`
-      CREATE INDEX "IDX_account_block_active" ON "account_block" ("account_id")
-      WHERE "lifted_at" IS NULL
-    `);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP TABLE "account_block"`);
     await queryRunner.query(`DROP TABLE "biller_callback"`);
     await queryRunner.query(`DROP TABLE "requery_attempt"`);
     await queryRunner.query(`DROP TABLE "payment_state_history"`);
     await queryRunner.query(`DROP INDEX "IDX_payment_customer_created"`);
+
     await queryRunner.query(`
       ALTER TABLE "payment"
         DROP CONSTRAINT "CHK_payment_state",
@@ -148,6 +139,7 @@ export class CreatePaymentProcessingTables1797521300000 implements MigrationInte
         DROP COLUMN "customer_inputs",
         DROP COLUMN "idempotency_record_id"
     `);
+
     await queryRunner.query(`DROP TABLE "idempotency_record"`);
   }
 }

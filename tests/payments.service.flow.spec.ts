@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { EventBus } from '../src/events/event-bus.service';
 import {
@@ -167,6 +167,10 @@ function flowHarness(options: {
 }
 
 describe('PaymentsService payment orchestration', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('holds funds, sends the biller request, confirms the wallet charge and publishes completion', async () => {
     const h = flowHarness();
     const result = await h.service.pay(h.command);
@@ -222,9 +226,12 @@ describe('PaymentsService payment orchestration', () => {
 
   it('moves a timed-out biller payment to Unknown, retains the hold and schedules three retries', async () => {
     const h = flowHarness({ billerError: new BillerTimeoutError('provider timed out', 'ELECTRO_CO') });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const result = await h.service.pay(h.command);
 
     expect(result.state).toBe(PaymentState.UNKNOWN);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Payment \S+ is Unknown: provider timed out$/));
     expect(h.repository.scheduleRequeries).toHaveBeenCalledWith(
       'payment-1',
       expect.any(Date),
@@ -282,8 +289,10 @@ describe('PaymentsService payment orchestration', () => {
 
   it('treats a generic biller transport error as Unknown and retains the wallet hold', async () => {
     const h = flowHarness({ billerError: new Error('connection reset') });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const result = await h.service.pay(h.command);
     expect(result.state).toBe(PaymentState.UNKNOWN);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Payment \S+ is Unknown: connection reset$/));
     expect(h.wallet.release).not.toHaveBeenCalled();
     expect(h.repository.scheduleRequeries).toHaveBeenCalledTimes(1);
     expect(h.events.map((event) => event.type)).toEqual(['PAYMENT_UNKNOWN']);
@@ -315,10 +324,12 @@ describe('PaymentsService payment orchestration', () => {
     const h = flowHarness();
     await h.service.pay(h.command);
     h.events.length = 0;
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
     const result = await h.service.markUnknown('payment-1', new Error('late timeout'));
 
     expect(result.state).toBe(PaymentState.COMPLETED);
+    expect(warn).not.toHaveBeenCalled();
     expect(h.repository.scheduleRequeries).not.toHaveBeenCalled();
     expect(h.events).toHaveLength(0);
   });

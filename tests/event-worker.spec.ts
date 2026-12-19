@@ -1,9 +1,14 @@
+import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { EventWorker } from '../src/events/event-worker.service';
 import { NotificationHandler } from '../src/notifications/notification.handler';
 import { ReconciliationHandler } from '../src/reconciliation/reconciliation.handler';
 
 describe('EventWorker', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   const makeWorker = (query: jest.Mock, notificationHandle = jest.fn(), reconciliationHandle = jest.fn()) => {
     const notifications = { handle: notificationHandle };
     const reconciliation = { handle: reconciliationHandle };
@@ -75,8 +80,10 @@ describe('EventWorker', () => {
       .mockResolvedValueOnce([]);
     const notificationHandle = jest.fn().mockRejectedValue(new Error('Unavailable'));
     const { worker } = makeWorker(query, notificationHandle);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
     await expect(worker.tick()).resolves.toBe(true);
+    expect(warn).toHaveBeenCalledWith('Job j3 failed on attempt 1: Unavailable');
     expect(query).toHaveBeenLastCalledWith(
       expect.stringContaining('attempts >= 4'),
       ['j3', 1, 'Unavailable'],
@@ -91,8 +98,10 @@ describe('EventWorker', () => {
       }])
       .mockResolvedValueOnce([]);
     const { worker, reconciliationHandle } = makeWorker(query);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
     await expect(worker.tick()).resolves.toBe(true);
+    expect(warn).toHaveBeenCalledWith('Job j4 failed on attempt 1: Unknown event handler: unknown.handler');
     expect(reconciliationHandle).not.toHaveBeenCalled();
     expect(query).toHaveBeenLastCalledWith(
       expect.stringContaining('attempts >= 4'),

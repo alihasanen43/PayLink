@@ -13,7 +13,7 @@
     "lint": "eslint src tests",
     "test": "node scripts/run-jest-with-postgres.cjs",
     "test:postgres": "node scripts/run-jest-with-postgres.cjs --runTestsByPath tests/postgres-hard-cases.integration.spec.ts",
-    "test:cov": "jest --coverage",
+    "test:cov": "node scripts/run-jest-with-postgres.cjs --coverage",
     "test:local": "node scripts/run-jest-with-postgres.cjs",
     "test:cov:local": "node scripts/run-jest-with-postgres.cjs --coverage",
     "migration:run": "npm run build && typeorm migration:run -d dist/database/data-source.js",
@@ -42,7 +42,9 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.9.0",
     "eslint": "^9.15.0",
+    "eslint-plugin-prettier": "^5.5.7",
     "jest": "^30.5.2",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.2.5",
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.15.0"
@@ -50,7 +52,9 @@
   "jest": {
     "preset": "ts-jest",
     "testEnvironment": "<rootDir>/tests/support/log-aware-environment.cjs",
-    "setupFilesAfterEnv": ["<rootDir>/tests/support/capture-app-logs.ts"],
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/support/capture-app-logs.ts"
+    ],
     "roots": [
       "<rootDir>/tests"
     ],
