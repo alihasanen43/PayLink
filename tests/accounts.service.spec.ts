@@ -10,8 +10,11 @@ import {
   FindOneOptions,
   Repository,
 } from 'typeorm';
+import { AuditActor, AuditService } from '../src/audit/audit.service';
+import { AuditLog } from '../src/audit/audit-log.entity';
 import { AccountsService, AccountPermission } from '../src/accounts/accounts.service';
 import { RegisterAccountDto } from '../src/accounts/dto/register-account.dto';
+import { AccountBlock } from '../src/accounts/entities/account-block.entity';
 import {
   UserAccount,
   UserRole,
@@ -27,6 +30,8 @@ describe('AccountsService', () => {
   let dataSource: DataSource;
   let accounts: UserAccount[];
   let wallets: Wallet[];
+  let accountBlocks: AccountBlock[];
+  let auditCalls: Array<{ action: string; manager?: EntityManager }>;
   let transaction: jest.Mock;
   let accountRepository: {
     create: jest.Mock;
@@ -38,6 +43,11 @@ describe('AccountsService', () => {
   };
   let walletRepository: {
     create: jest.Mock;
+    save: jest.Mock;
+  };
+  let accountBlockRepository: {
+    create: jest.Mock;
+    findOne: jest.Mock;
     save: jest.Mock;
   };
 
@@ -65,6 +75,8 @@ describe('AccountsService', () => {
   beforeEach(() => {
     accounts = [];
     wallets = [];
+    accountBlocks = [];
+    auditCalls = [];
 
     accountRepository = {
       create: jest.fn((values: Partial<UserAccount>) =>
@@ -124,6 +136,30 @@ describe('AccountsService', () => {
         return wallet;
       }),
     };
+    accountBlockRepository = {
+      create: jest.fn((values: Partial<AccountBlock>) =>
+        Object.assign(new AccountBlock(), values),
+      ),
+      findOne: jest.fn(async (options) =>
+        accountBlocks.find(
+          (block) =>
+            block.accountId === options.where.accountId &&
+            block.liftedAt === null,
+        ) ?? null,
+      ),
+      save: jest.fn(async (block: AccountBlock) => {
+        const index = accountBlocks.findIndex(
+          (existing) => existing.accountBlockId === block.accountBlockId,
+        );
+        if (index >= 0) {
+          accountBlocks[index] = block;
+        } else {
+          block.accountBlockId = `account-block-${accountBlocks.length + 1}`;
+          accountBlocks.push(block);
+        }
+        return block;
+      }),
+    };
 
     const repositoryFor = (entity: EntityTarget<unknown>) => {
       if (entity === UserAccount) {
@@ -134,6 +170,9 @@ describe('AccountsService', () => {
       }
       if (entity === Wallet) {
         return walletRepository as unknown as Repository<Wallet>;
+      }
+      if (entity === AccountBlock) {
+        return accountBlockRepository as unknown as Repository<AccountBlock>;
       }
       throw new Error('Unexpected repository');
     };
@@ -146,7 +185,24 @@ describe('AccountsService', () => {
         callback(manager),
     );
     dataSource = { transaction } as unknown as DataSource;
-    service = new AccountsService(dataSource);
+    const auditService = {
+      record: jest.fn(
+        async (
+          _actor: AuditActor,
+          action: string,
+          _reason: string,
+          _walletTransactionId: string | null,
+          manager?: EntityManager,
+        ) => {
+          auditCalls.push({ action, manager });
+          return {} as AuditLog;
+        },
+      ),
+    };
+    service = new AccountsService(
+      dataSource,
+      auditService as unknown as AuditService,
+    );
   });
 
   it('registers a CUSTOMER at BASIC level and initializes a wallet atomically', async () => {
@@ -273,5 +329,40 @@ describe('AccountsService', () => {
         'currencyCode',
       ]),
     );
+  });
+
+  it('blocks and unblocks an account with history and transactional audit records', async () => {
+    const registered = await service.register(registration());
+
+    await expect(
+      service.blockAccount(registered.userId, '  compliance review  '),
+    ).resolves.toEqual({
+      userId: registered.userId,
+      accountStatus: 'BLOCKED',
+    });
+    expect(accounts[0].accountStatus).toBe('BLOCKED');
+    expect(accountBlocks).toHaveLength(1);
+    expect(accountBlocks[0]).toMatchObject({
+      accountId: registered.userId,
+      reason: 'compliance review',
+      blockSource: 'ADMIN_API_KEY',
+      liftedAt: null,
+    });
+
+    await expect(
+      service.unblockAccount(registered.userId, 'review complete'),
+    ).resolves.toEqual({
+      userId: registered.userId,
+      accountStatus: 'ACTIVE',
+    });
+    expect(accounts[0].accountStatus).toBe('ACTIVE');
+    expect(accountBlocks[0].liftedAt).toBeInstanceOf(Date);
+    expect(auditCalls.map(({ action }) => action)).toEqual([
+      'ACCOUNT_BLOCKED',
+      'ACCOUNT_UNBLOCKED',
+    ]);
+    expect(auditCalls[0].manager).toBeDefined();
+    expect(auditCalls[1].manager).toBe(auditCalls[0].manager);
+    expect(transaction).toHaveBeenCalledTimes(3);
   });
 });

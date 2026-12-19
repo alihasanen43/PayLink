@@ -20,7 +20,7 @@ export class AdminApiKeyGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<{ headers: Record<string, string | string[] | undefined> }>();
-    const providedKey = request.headers['x-admin-api-key'];
+    const providedKey = request.headers['x-admin-key'];
     if (
       typeof providedKey !== 'string' ||
       !keysMatch(providedKey, configuredKey)

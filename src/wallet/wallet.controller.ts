@@ -4,20 +4,30 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiConflictResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { AdminApiKeyGuard } from '../accounts/admin-api-key.guard';
+import { ApproveRefundRequestDto } from './dto/approve-refund-request.dto';
+import { DailyPaidTotalQueryDto } from './dto/daily-paid-total-query.dto';
+import { RejectRefundRequestDto } from './dto/reject-refund-request.dto';
 import { TopUpDto } from './dto/top-up.dto';
 import { TransactionQueryDto } from './dto/transaction-query.dto';
 import { TopUp } from './entities/top-up.entity';
@@ -56,6 +66,31 @@ export class WalletController {
     @Query() query: TransactionQueryDto,
   ) {
     return this.walletService.getTransactions(walletId, query.page, query.limit);
+  }
+
+  @Get(':id/daily-paid-total')
+  @UseGuards(AdminApiKeyGuard)
+  @ApiHeader({ name: 'x-admin-key', required: true })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({
+    summary: 'Report a wallet total for completed payments on a UTC date',
+  })
+  @ApiOkResponse({
+    schema: {
+      example: { walletId: 'uuid', date: '2026-12-18', total: '125.00' },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Invalid date or wallet ID' })
+  @ApiUnauthorizedResponse({ description: 'Invalid admin API key' })
+  async getDailyPaidTotal(
+    @Param('id', ParseUUIDPipe) walletId: string,
+    @Query() query: DailyPaidTotalQueryDto,
+  ): Promise<{ walletId: string; date: string; total: string }> {
+    const total = await this.walletService.getDailyPaidTotal(
+      walletId,
+      new Date(`${query.date}T00:00:00.000Z`),
+    );
+    return { walletId, date: query.date, total: total.toFixed(2) };
   }
 
   @Post(':id/top-up')
@@ -97,5 +132,57 @@ export class WalletController {
       operationKey,
       dto.method,
     );
+  }
+
+  @Post('refunds/:id/approve')
+  @UseGuards(AdminApiKeyGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'x-admin-key', required: true })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: 'Unique key for this refund credit',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Approve and credit a refund request' })
+  @ApiOkResponse({ description: 'Approved refund credited to the wallet' })
+  @ApiBadRequestResponse({ description: 'Invalid refund approval data' })
+  @ApiConflictResponse({
+    description: 'Refund request is not pending or approval terms differ',
+  })
+  @ApiNotFoundResponse({ description: 'Refund request or wallet not found' })
+  @ApiUnauthorizedResponse({ description: 'Invalid admin API key' })
+  async approveRefund(
+    @Param('id', ParseUUIDPipe) refundRequestId: string,
+    @Body() dto: ApproveRefundRequestDto,
+    @Headers('idempotency-key') operationKey: string | undefined,
+  ) {
+    if (!operationKey) {
+      throw new BadRequestException('Idempotency-Key header is required');
+    }
+    return this.walletService.approveRefundRequest(
+      refundRequestId,
+      dto.approvedAmount,
+      dto.creditWalletId,
+      operationKey,
+    );
+  }
+
+  @Post('refunds/:id/reject')
+  @UseGuards(AdminApiKeyGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'x-admin-key', required: true })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Reject a pending refund request' })
+  @ApiOkResponse({ description: 'Refund request rejected without wallet credit' })
+  @ApiBadRequestResponse({ description: 'Invalid rejection reason or request ID' })
+  @ApiConflictResponse({ description: 'Only a pending refund can be rejected' })
+  @ApiNotFoundResponse({ description: 'Refund request not found' })
+  @ApiUnauthorizedResponse({ description: 'Invalid admin API key' })
+  async rejectRefund(
+    @Param('id', ParseUUIDPipe) refundRequestId: string,
+    @Body() dto: RejectRefundRequestDto,
+  ): Promise<void> {
+    await this.walletService.rejectRefundRequest(refundRequestId, dto.reason);
   }
 }

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Inject,
+  InternalServerErrorException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ interface FeeRuleRow {
   calculationType: string;
   billerServiceId: string;
   billerId: string;
+  effectiveFrom: Date | string;
   minimumAmount: string;
   maximumAmount: string;
   fixedFee: string | null;
@@ -53,12 +55,13 @@ export class FeeCalculatorService {
     effectiveAt = new Date(),
   ): Promise<FeeQuote> {
     const amount = this.parseAmount(amountInput);
-    const [ruleRow] = await this.dataSource.query<FeeRuleRow[]>(
+    const [ruleRow, nextRuleRow] = await this.dataSource.query<FeeRuleRow[]>(
       `
         SELECT
           fr.calculation_type AS "calculationType",
           fr.biller_service_id AS "billerServiceId",
           bs.biller_id AS "billerId",
+          fr.effective_from AS "effectiveFrom",
           bs.minimum_amount AS "minimumAmount",
           bs.maximum_amount AS "maximumAmount",
           fr.fixed_fee AS "fixedFee",
@@ -75,13 +78,21 @@ export class FeeCalculatorService {
           AND fr.effective_from <= $2
           AND (fr.effective_to IS NULL OR fr.effective_to >= $2)
         ORDER BY fr.effective_from DESC
-        LIMIT 1
+        LIMIT 2
       `,
       [billerServiceId, effectiveAt],
     );
     if (!ruleRow) {
       throw new NotFoundException(
         'No active fee rule is configured for this biller service',
+      );
+    }
+    if (
+      nextRuleRow &&
+      effectiveFromsMatch(ruleRow.effectiveFrom, nextRuleRow.effectiveFrom)
+    ) {
+      throw new InternalServerErrorException(
+        'Multiple active fee rules have the same latest effective_from',
       );
     }
     if (
@@ -177,4 +188,11 @@ export class FeeCalculatorService {
       isActive: row.isActive,
     };
   }
+}
+
+function effectiveFromsMatch(
+  first: Date | string,
+  second: Date | string,
+): boolean {
+  return new Date(first).getTime() === new Date(second).getTime();
 }

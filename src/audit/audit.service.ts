@@ -8,6 +8,11 @@ export interface AuditActor {
   userId?: string | null;
 }
 
+export interface AuditTarget {
+  type: string;
+  id: string;
+}
+
 @Injectable()
 export class AuditService {
   constructor(@Inject(DataSource) private readonly dataSource: DataSource) {}
@@ -16,12 +21,21 @@ export class AuditService {
     actor: AuditActor,
     action: string,
     reason: string,
-    walletTransactionId: string,
+    walletTransactionId: string | null,
     manager?: EntityManager,
+    target?: AuditTarget,
   ): Promise<AuditLog> {
-    if (!actor.type || !actor.identifier || !action || !reason) {
+    const targetId = target?.id ?? walletTransactionId;
+    if (
+      !actor.type ||
+      !actor.identifier ||
+      !action ||
+      !reason ||
+      !targetId ||
+      (target !== undefined && !target.type)
+    ) {
       throw new BadRequestException(
-        'Audit actor, action, and reason are required',
+        'Audit actor, action, reason, and target are required',
       );
     }
 
@@ -34,8 +48,8 @@ export class AuditService {
           actorType: actor.type,
           actorIdentifier: actor.identifier,
           actionType: action,
-          targetType: 'WALLET_TRANSACTION',
-          targetId: walletTransactionId,
+          targetType: target?.type ?? 'WALLET_TRANSACTION',
+          targetId,
           reason,
         }),
       );

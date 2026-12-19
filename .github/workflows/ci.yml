@@ -23,7 +23,10 @@ jobs:
                    docs/prompt-log.md docs/design/README.md \
                    docs/design/use-case-diagram.md docs/design/domain-class-diagram.md \
                    docs/design/pay-bill-sequence.md docs/design/refund-sequence.md \
-                   docs/design/payment-state-diagram.md docs/design/database-erd.md; do
+                   docs/design/payment-state-diagram.md docs/design/database-erd.md \
+                   docs/adr/003-data-ownership.md docs/patterns/strategy.md \
+                   docs/report/member1-section.md docs/demo-script-member1.md \
+                   docs/rollback.md; do
             if [ ! -f "$f" ]; then echo "MISSING: $f"; missing=1; fi
           done
           exit $missing
@@ -62,7 +65,66 @@ jobs:
       - name: Test
         run: npm test -- --runInBand
       - name: Domain logic coverage (minimum 71% lines)
-        run: npm run test:cov:domain -- --runInBand
+        run: |
+          set -o pipefail
+          npm run test:cov:domain -- --runInBand | tee "$RUNNER_TEMP/domain-coverage.txt"
+      - name: Write coverage to job summary
+        if: always()
+        run: |
+          report="$RUNNER_TEMP/domain-coverage.txt"
+          if [ -f "$report" ]; then
+            lines=$(awk -F'|' '/All files/ { gsub(/[[:space:]%]/, "", $5); print $5 }' "$report" | tail -n 1)
+            if [ -n "$lines" ]; then
+              printf 'Domain logic line coverage: %s%%\n' "$lines" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Domain coverage summary was not produced." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "Domain coverage command did not produce a report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload domain coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: domain-coverage
+          path: coverage/domain-logic
+          if-no-files-found: warn
+
+  postgres-hard-cases:
+    name: PostgreSQL financial hard cases
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: paylink_test
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: paylink_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink -d paylink_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://paylink:paylink_test_password@localhost:5432/paylink_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run migrations
+        run: npm run migration:run
+      - name: Revert latest migration
+        run: npm run migration:revert
+      - name: Re-run migrations
+        run: npm run migration:run
+      - name: Run PostgreSQL hard-case tests
+        run: npm run test:postgres
 
   docker:
     name: Docker compose smoke test
@@ -81,3 +143,70 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  deploy:
+    name: Deploy main with rollback
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64]
+    env:
+      ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      APP_PORT: 3000
+      APP_IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy and health-check with automatic rollback
+        shell: bash
+        run: |
+          set -eu
+          : "${ADMIN_API_KEY:?Set the ADMIN_API_KEY repository secret}"
+          : "${POSTGRES_PASSWORD:?Set the POSTGRES_PASSWORD repository secret}"
+          override_file="$RUNNER_TEMP/paylink-deploy.override.yml"
+          cat > "$override_file" <<'EOF'
+          services:
+            app:
+              image: paylink-app:${APP_IMAGE_TAG}
+              environment:
+                ADMIN_API_KEY: ${ADMIN_API_KEY}
+          EOF
+
+          compose=(docker compose -f docker-compose.yml -f "$override_file")
+          previous_container="$("${compose[@]}" ps -q app)"
+          previous_tag=""
+          if [ -n "$previous_container" ]; then
+            previous_image="$(docker inspect -f '{{.Image}}' "$previous_container")"
+            previous_tag="rollback-${GITHUB_RUN_ID}"
+            docker image tag "$previous_image" "paylink-app:${previous_tag}"
+          fi
+
+          "${compose[@]}" up -d --build app
+          healthy=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent "http://127.0.0.1:${APP_PORT}/health"; then
+              healthy=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$healthy" -eq 1 ]; then
+            echo "Deployment health check passed for ${APP_IMAGE_TAG}."
+            exit 0
+          fi
+
+          "${compose[@]}" logs --tail=100 app
+          if [ -n "$previous_tag" ]; then
+            APP_IMAGE_TAG="$previous_tag" "${compose[@]}" up -d --no-build app
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent "http://127.0.0.1:${APP_PORT}/health"; then
+                echo "Health check failed; restored ${previous_tag}."
+                exit 1
+              fi
+              sleep 2
+            done
+            echo "Health check failed and the previous image did not recover."
+          else
+            "${compose[@]}" stop app
+            echo "Health check failed; no previous image was available."
+          fi
+          exit 1

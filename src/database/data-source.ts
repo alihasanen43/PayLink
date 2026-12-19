@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { UserAccount } from '../accounts/entities/user-account.entity';
+import { AccountBlock } from '../accounts/entities/account-block.entity';
 import { VerificationLevel } from '../accounts/entities/verification-level.entity';
 import { AuditLog } from '../audit/audit-log.entity';
 import { Commission } from '../fees/entities/commission.entity';
@@ -17,6 +18,8 @@ import { Service } from '../biller-catalog/entities/service.entity';
 import { BillerService } from '../biller-catalog/entities/biller-service.entity';
 import { ServiceInputField } from '../biller-catalog/entities/service-input-field.entity';
 import { CreateServiceInputFieldTable1797521100000 } from './migrations/1797521100000-create-service-input-field-table';
+import { SeedFinancialConfiguration1797521200000 } from './migrations/1797521200000-seed-financial-configuration';
+import { CreateAccountBlockTable1797521300000 } from './migrations/1797521300000-create-account-block-table';
 import { CreateEventsNotificationsReconciliation1797521200000 } from './migrations/1797521200000-create-events-notifications-reconciliation';
 import { CreatePaymentProcessingTables1797521300000 } from './migrations/1797521300000-create-payment-processing-tables';
 import { AddWalletIdempotencyAndClearingAccounts1734451200000 } from './migrations/1734451200000-add-wallet-idempotency-and-clearing-accounts';
@@ -38,6 +41,7 @@ const dataSource = new DataSource({
       }),
   entities: [
     UserAccount,
+    AccountBlock,
     VerificationLevel,
     AuditLog,
     Biller,
@@ -63,6 +67,8 @@ const dataSource = new DataSource({
     CreateCommissionTables1797520900000,
     CreateFeeConfigurationTables1797521000000,
     CreateServiceInputFieldTable1797521100000,
+    SeedFinancialConfiguration1797521200000,
+    CreateAccountBlockTable1797521300000,
     CreateEventsNotificationsReconciliation1797521200000,
     CreatePaymentProcessingTables1797521300000,
   ],
