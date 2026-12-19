@@ -1,5 +1,5 @@
 
-name: CI
+name: CI and Local Deployment
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - name: Check required project files
         run: |
           missing=0
-          for f in README.md Dockerfile docker-compose.yml .gitignore \
+          for f in README.md Dockerfile docker-compose.yml .gitignore package.json package-lock.json \
                    docs/README.md docs/implementation-plan.md docs/requirements.md \
                    docs/prompt-log.md docs/design/README.md \
                    docs/design/use-case-diagram.md docs/design/domain-class-diagram.md \
@@ -39,7 +39,7 @@ jobs:
           exit $missing
 
   app:
-    name: Lint, build, test and coverage
+    name: Lint, build, test and domain coverage
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -82,8 +82,80 @@ jobs:
       - name: Run all tests
         run: npm test -- --runInBand
 
-      - name: Enforce domain coverage above 70%
-        run: npm run test:cov:domain -- --runInBand
+      - name: Run domain coverage
+        run: |
+          set -o pipefail
+          npm run test:cov:domain -- --runInBand | tee "$RUNNER_TEMP/domain-coverage.txt"
+
+      - name: Write coverage to job summary
+        if: always()
+        run: |
+          report="$RUNNER_TEMP/domain-coverage.txt"
+          if [ -f "$report" ]; then
+            lines=$(awk -F'|' '/All files/ { gsub(/[[:space:]%]/, "", $5); print $5 }' "$report" | tail -n 1)
+            if [ -n "$lines" ]; then
+              printf 'Domain logic line coverage: %s%%\n' "$lines" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Domain coverage summary was not produced." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "Domain coverage command did not produce a report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload domain coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: domain-coverage
+          path: coverage/domain-logic
+          if-no-files-found: warn
+
+  postgres-hard-cases:
+    name: PostgreSQL migrations and financial hard cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: paylink_test
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: paylink_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink -d paylink_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://paylink:paylink_test_password@localhost:5432/paylink_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migrations
+        run: npm run migration:run
+
+      - name: Revert latest migration
+        run: npm run migration:revert
+
+      - name: Re-run migrations
+        run: npm run migration:run
+
+      - name: Run PostgreSQL hard-case tests
+        run: npm run test:postgres
 
   docker-stack:
     name: Build and smoke-test full Docker stack
@@ -96,7 +168,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
@@ -175,6 +248,7 @@ jobs:
     needs:
       - repo-structure
       - app
+      - postgres-hard-cases
       - docker-stack
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -201,7 +275,6 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path $stateDirectory | Out-Null
 
-          # Find the previous successfully deployed image.
           $previousTag = $null
 
           if (Test-Path $stateFile) {
@@ -211,20 +284,40 @@ jobs:
           if ($previousTag) {
             docker image inspect "paylink:$previousTag" *> $null
             if ($LASTEXITCODE -ne 0) {
-              Write-Host "Stored previous image unavailable: $previousTag"
               $previousTag = $null
             }
           }
 
-          # Use the existing local image as the first rollback target.
+          # Preserve the image currently serving the app as a rollback image.
           if (-not $previousTag) {
-            docker image inspect "paylink:local" *> $null
+            $previousContainer = (docker @composeArgs ps -q app | Out-String).Trim()
+
+            if ($previousContainer) {
+              $previousImage = (
+                docker inspect $previousContainer --format '{{.Config.Image}}'
+              ).Trim()
+
+              if ($previousImage.StartsWith('paylink:')) {
+                $rollbackTag = "rollback-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+                docker image tag $previousImage "paylink:$rollbackTag"
+
+                if ($LASTEXITCODE -ne 0) {
+                  throw 'Could not preserve the previous image for rollback.'
+                }
+
+                $previousTag = $rollbackTag
+              }
+            }
+          }
+
+          # First-deployment fallback.
+          if (-not $previousTag) {
+            docker image inspect 'paylink:local' *> $null
             if ($LASTEXITCODE -eq 0) {
               $previousTag = 'local'
             }
           }
 
-          # Give every deployment a unique immutable local tag.
           $currentTag = "sha-$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
 
           $env:PAYLINK_IMAGE_TAG = $currentTag
@@ -236,27 +329,27 @@ jobs:
             docker @composeArgs up -d --build --wait --wait-timeout 180
 
             if ($LASTEXITCODE -ne 0) {
-              throw 'Docker Compose failed to start the stack.'
+              throw 'Docker Compose failed to start the full stack.'
             }
 
-            # Verify the API.
+            # API health check.
             Invoke-RestMethod `
               -Uri 'http://localhost:3000/health' `
               -TimeoutSec 20 | Out-Null
 
-            # Verify the generated OpenAPI document.
+            # OpenAPI health check.
             Invoke-WebRequest `
               -Uri 'http://localhost:3000/api-docs-json' `
               -TimeoutSec 20 | Out-Null
 
-            # Verify all biller mocks.
+            # Provider mock health checks.
             foreach ($port in @(4101, 4102, 4103)) {
               Invoke-RestMethod `
                 -Uri "http://localhost:$port/health" `
                 -TimeoutSec 20 | Out-Null
             }
 
-            # Verify the separate worker is healthy.
+            # Worker health check.
             $workerId = (docker @composeArgs ps -q worker | Out-String).Trim()
 
             if (-not $workerId) {
@@ -277,7 +370,7 @@ jobs:
               throw 'Could not inspect the deployed Compose stack.'
             }
 
-            # Save the new image only after all health checks pass.
+            # Save the image tag only after every health check succeeds.
             Set-Content `
               -LiteralPath $stateFile `
               -Value $currentTag `
@@ -308,7 +401,7 @@ jobs:
               }
             }
             else {
-              Write-Host 'No previous application image is available for automatic rollback.'
+              Write-Host 'No previous application image is available for rollback.'
             }
 
             throw

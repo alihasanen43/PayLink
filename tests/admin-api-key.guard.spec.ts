@@ -6,6 +6,7 @@ import {
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { AccountsController } from '../src/accounts/accounts.controller';
 import { AdminApiKeyGuard } from '../src/accounts/admin-api-key.guard';
+import { WalletController } from '../src/wallet/wallet.controller';
 
 describe('AdminApiKeyGuard', () => {
   const previousKey = process.env.ADMIN_API_KEY;
@@ -22,7 +23,7 @@ describe('AdminApiKeyGuard', () => {
     ({
       switchToHttp: () => ({
         getRequest: () => ({
-          headers: key ? { 'x-admin-api-key': key } : {},
+          headers: key ? { 'x-admin-key': key } : {},
         }),
       }),
     }) as unknown as ExecutionContext;
@@ -65,5 +66,21 @@ describe('AdminApiKeyGuard', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AccountsController.prototype.verify),
     ).toContain(AdminApiKeyGuard);
+  });
+
+  it('protects the Task 6 account and wallet admin routes', () => {
+    const handlers = [
+      AccountsController.prototype.block,
+      AccountsController.prototype.unblock,
+      WalletController.prototype.getDailyPaidTotal,
+      WalletController.prototype.approveRefund,
+      WalletController.prototype.rejectRefund,
+    ];
+
+    for (const handler of handlers) {
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+        AdminApiKeyGuard,
+      );
+    }
   });
 });
