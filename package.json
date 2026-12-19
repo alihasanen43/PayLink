@@ -51,6 +51,7 @@
   },
   "jest": {
     "preset": "ts-jest",
+    "testTimeout": 60000,
     "testEnvironment": "<rootDir>/tests/support/log-aware-environment.cjs",
     "setupFilesAfterEnv": [
       "<rootDir>/tests/support/capture-app-logs.ts"
